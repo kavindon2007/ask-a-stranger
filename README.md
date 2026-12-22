@@ -71,8 +71,8 @@ with no key configured at all.
 ## Run it
 
 ```bash
-git clone https://github.com/kavindon2007/ask-a-stranger
-cd ask-a-stranger
+git clone https://github.com/kavindon2007/not-so-alone
+cd not-so-alone
 npx vercel dev          # http://localhost:3000
 ```
 
