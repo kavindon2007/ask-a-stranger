@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ask a Stranger — your first journey alone</title>
+<meta name="description" content="A game about your first solo journey across an unfamiliar city. The map is dark. The only way to light it up is to ask people." />
+<style>
+  :root{
+    --bg:#0a0e1a; --panel:#111728; --panel2:#161d33; --line:#243054;
+    --ink:#e8ecf7; --dim:#8b96b5; --dimmer:#5b678f;
+    --amber:#f3a847; --amber-soft:#f3a84722;
+    --teal:#4fd1c5; --rose:#f2726f; --green:#6ee7a8;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+  }
+  button{font:inherit;color:inherit;cursor:pointer}
+  .serif{font-family:Georgia,"Iowan Old Style",'Times New Roman',serif}
+
+  /* ---------- shell ---------- */
+  #app{display:flex;flex-direction:column;height:100vh;max-width:1320px;margin:0 auto}
+  header{
+    display:flex;align-items:center;gap:22px;padding:12px 20px;
+    border-bottom:1px solid var(--line);flex-shrink:0;
+  }
+  .brand{font-weight:600;letter-spacing:.2px;white-space:nowrap}
+  .brand small{display:block;font-weight:400;font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
+  .stat{display:flex;flex-direction:column;gap:4px;min-width:118px}
+  .stat b{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.07em;text-transform:uppercase}
+  .stat span{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}
+  .bar{height:7px;border-radius:99px;background:#1d2440;overflow:hidden;width:132px}
+  .bar i{display:block;height:100%;background:var(--teal);transition:width .45s cubic-bezier(.2,.8,.3,1),background .3s}
+  .goal{margin-left:auto;text-align:right;max-width:280px}
+  .goal b{font-size:11px;color:var(--dim);letter-spacing:.07em;text-transform:uppercase;display:block}
+  .goal span{color:var(--amber);font-weight:600}
+
+  /* ---------- main ---------- */
+  main{flex:1;display:grid;grid-template-columns:1fr 310px;min-height:0}
+  #mapwrap{position:relative;min-height:0;display:flex;flex-direction:column}
+  canvas{flex:1;width:100%;min-height:0;display:block}
+
+  aside{
+    border-left:1px solid var(--line);display:flex;flex-direction:column;
+    min-height:0;background:var(--panel);
+  }
+  .asec{padding:14px 16px;border-bottom:1px solid var(--line)}
+  .asec h3{margin:0 0 9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  #log{flex:1;overflow-y:auto;padding:12px 16px;font-size:13.5px;color:var(--dim)}
+  #log p{margin:0 0 9px;padding-left:11px;border-left:2px solid var(--line)}
+  #log p.good{border-color:var(--green);color:#b9c6e0}
+  #log p.bad{border-color:var(--rose);color:#b9c6e0}
+  #helpers div{font-size:13.5px;margin-bottom:6px;color:#c3cde4}
+  #helpers div::before{content:"♥";color:var(--rose);margin-right:7px;font-size:11px}
+  #helpers .none{color:var(--dim);font-style:italic}
+  #helpers .none::before{content:""}
+
+  /* ---------- bottom ---------- */
+  footer{
+    flex-shrink:0;border-top:1px solid var(--line);background:var(--panel);
+    padding:13px 20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;min-height:132px;
+  }
+  footer h3{margin:0 0 9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+    padding:8px 13px;text-align:left;transition:.16s;line-height:1.35;
+  }
+  .chip:hover{border-color:var(--amber);background:#1b2340;transform:translateY(-1px)}
+  .chip b{display:block;font-size:13.5px;font-weight:600}
+  .chip small{color:var(--dim);font-size:11.5px}
+  .chip.unknown{border-style:dashed}
+  .chip.unknown b{color:var(--dim);font-style:italic}
+  .chip.goal{border-color:var(--amber);background:var(--amber-soft)}
+
+  /* ---------- dialogue ---------- */
+  #talk{
+    position:absolute;inset:0;background:rgba(6,9,18,.86);backdrop-filter:blur(3px);
+    display:none;align-items:center;justify-content:center;padding:26px;
+  }
+  #talk.on{display:flex}
+  .card{
+    width:min(620px,100%);background:var(--panel);border:1px solid var(--line);
+    border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.6);
+  }
+  .who b{font-size:18px}
+  .who small{display:block;color:var(--dim);margin-top:3px;font-size:13px}
+  .speech{
+    margin:18px 0;padding:16px 18px;background:#0d1226;border-radius:12px;
+    border-left:3px solid var(--amber);font-size:16.5px;line-height:1.62;min-height:62px;
+  }
+  .speech.think{color:var(--dim);font-style:italic;border-left-color:var(--line)}
+  .row{display:flex;gap:9px}
+  #q{
+    flex:1;background:#0d1226;border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;color:var(--ink);font:inherit;outline:none;
+  }
+  #q:focus{border-color:var(--amber)}
+  .btn{
+    background:var(--amber);border:none;color:#1a1200;font-weight:700;
+    border-radius:10px;padding:12px 19px;white-space:nowrap;
+  }
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
+  .btn:disabled{opacity:.45;cursor:default}
+  .hint{margin-top:11px;font-size:12px;color:var(--dim)}
+  .tag{float:right;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
+       border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+
+  /* ---------- overlays ---------- */
+  .screen{
+    position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+    justify-content:center;padding:30px;z-index:50;overflow-y:auto;
+  }
+  .screen.hide{display:none}
+  .inner{max-width:640px}
+  .inner h1{font-size:40px;margin:0 0 6px;line-height:1.1}
+  .inner h2{font-size:28px;margin:0 0 14px}
+  .kick{color:var(--amber);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:14px}
+  .inner p{color:#c3cde4;font-size:16px;line-height:1.7}
+  .inner ul{color:#c3cde4;font-size:15px;line-height:1.75;padding-left:19px}
+  .inner li{margin-bottom:5px}
+  .msg{border-left:3px solid var(--amber);padding:12px 18px;margin:22px 0;font-size:17px;line-height:1.6}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr} aside{display:none}
+    header{gap:14px;flex-wrap:wrap} .goal{max-width:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ TITLE ============ -->
+<div class="screen" id="title">
+  <div class="inner">
+    <div class="kick">LARPATHON · Dec 22, 2026</div>
+    <h1 class="serif">Ask a Stranger</h1>
+    <p style="font-size:18px;color:var(--amber)">Your first journey alone, across a city you do not know.</p>
+    <p>
+      The train has left you at Kesarpur Junction. Your cousin is waiting at
+      <b>Nehru Nagar Bus Depot</b>, somewhere on the far side of the city, and the
+      last bus out leaves at <b>7:40 PM</b>. Your phone is dead. You have no map.
+    </p>
+    <p>
+      <b>So the map on your screen is dark.</b> The only thing that lights it up is a person.
+      Walk up to someone, ask them anything you like in your own words, and they answer
+      as themselves — a tea seller who has never taken the metro, a delivery rider with
+      eleven seconds to spare, a man under the flyover whom nobody ever asks.
+      Each one knows only their own corner of this city.
+    </p>
+    <p>
+      Guessing a road costs you time and nerve. Asking costs you only the courage
+      to open your mouth.
+    </p>
+    <p style="margin-top:26px">
+      <button class="btn" id="start">Step off the train</button>
+      <span class="hint" style="margin-left:12px">Takes about 5 minutes</span>
+    </p>
+  </div>
+</div>
+
+<!-- ============ GAME ============ -->
+<div id="app">
+  <header>
+    <div class="brand">Ask a Stranger<small>Kesarpur</small></div>
+    <div class="stat"><b>Time</b><span id="clock">5:50 PM</span></div>
+    <div class="stat"><b>Courage</b><div class="bar"><i id="courbar" style="width:100%"></i></div></div>
+    <div class="goal"><b>Getting to</b><span id="goalname">Nehru Nagar Bus Depot</span></div>
+  </header>
+
+  <main>
+    <div id="mapwrap">
+      <canvas id="map"></canvas>
+      <div id="talk">
+        <div class="card">
+          <div class="who"><b id="npcname"></b><small id="npclook"></small></div>
+          <div class="speech think" id="speech">…</div>
+          <div class="row">
+            <input id="q" placeholder="Say something — anything you like…" autocomplete="off" />
+            <button class="btn" id="send">Ask</button>
+            <button class="btn ghost" id="leave">Leave</button>
+          </div>
+          <div class="hint">
+            Type however you want. They only know their own part of the city.
+            <span class="tag" id="src">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="asec">
+        <h3>People who helped you</h3>
+        <div id="helpers"><div class="none">Nobody yet. You have not spoken to anyone.</div></div>
+      </div>
+      <div class="asec" style="border:none;padding-bottom:4px"><h3>Journey</h3></div>
+      <div id="log"><p>You step off onto the platform. The noise is enormous.</p></div>
+    </aside>
+  </main>
+
+  <footer>
+    <div>
+      <h3 id="herehead">People here</h3>
+      <div class="chips" id="people"></div>
+    </div>
+    <div>
+      <h3>Where you can go</h3>
+      <div class="chips" id="moves"></div>
+    </div>
+  </footer>
+</div>
+
+<!-- ============ END ============ -->
+<div class="screen hide" id="end">
+  <div class="inner">
+    <div class="kick" id="endkick"></div>
+    <h2 class="serif" id="endtitle"></h2>
+    <div id="endbody"></div>
+    <p style="margin-top:26px"><button class="btn" id="again">Travel again</button></p>
+  </div>
+</div>
+
+<script type="module">
+import { NODES, EDGES, ADJ, PEOPLE, START, GOAL, START_MIN, LAST_BUS } from "./city.js";
+
+/* ===================== state ===================== */
+let S;
+function fresh(){
+  return {
+    at: START,
+    min: START_MIN,
+    courage: 100,
+    known: new Set([START]),
+    visited: new Set([START]),
+    spoken: new Set(),
+    helpers: [],          // {name, line}
+    revealedAt: {},       // nodeId -> ms, for the glow
+    over: false
+  };
+}
+
+/* ===================== helpers ===================== */
+const $ = (id) => document.getElementById(id);
+const clock = (m) => {
+  const h24 = Math.floor(m / 60) % 24, mm = String(m % 60).padStart(2, "0");
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h}:${mm} ${h24 < 12 ? "AM" : "PM"}`;
+};
+function log(text, cls){
+  const p = document.createElement("p");
+  if (cls) p.className = cls;
+  p.textContent = text;
+  $("log").prepend(p);
+}
+
+/* ===================== map ===================== */
+const cv = $("map"), cx = cv.getContext("2d");
+const W = 900, H = 620;
+let view = { s: 1, ox: 0, oy: 0 };
+
+function fit(){
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const s = Math.min(r.width / W, r.height / H) * 0.94;
+  view = { s, ox: (r.width - W * s) / 2, oy: (r.height - H * s) / 2 };
+}
+const P = (id) => ({ x: NODES[id].x * view.s + view.ox, y: NODES[id].y * view.s + view.oy });
+
+const COL = {
+  rail:"#8b9bd4", bus:"#6ee7a8", metro:"#4fd1c5", place:"#f3a847", road:"#b7a5d8", goal:"#f3a847"
+};
+
+function draw(){
+  const r = cv.getBoundingClientRect();
+  cx.clearRect(0, 0, r.width, r.height);
+  if (!S) return;
+  const now = performance.now();
+
+  // faint ghosts of unknown places, so the city feels bigger than you know it
+  for (const id in NODES){
+    if (S.known.has(id)) continue;
+    const p = P(id);
+    cx.fillStyle = "rgba(120,140,190,.07)";
+    cx.beginPath(); cx.arc(p.x, p.y, 3.5, 0, 7); cx.fill();
+  }
+
+  // edges between two places you know about
+  for (const [a, b, mode] of EDGES){
+    if (!S.known.has(a) || !S.known.has(b)) continue;
+    const p = P(a), q = P(b);
+    cx.strokeStyle = mode === "walk" ? "rgba(140,160,210,.3)" : COL[mode] + "55";
+    cx.lineWidth = mode === "walk" ? 1.4 : 2.6;
+    cx.setLineDash(mode === "walk" ? [5, 5] : []);
+    cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke();
+  }
+  cx.setLineDash([]);
+
+  // roads leading out of where you stand that you cannot name yet
+  const here = P(S.at);
+  for (const e of ADJ[S.at]){
+    if (S.known.has(e.to)) continue;
+    const q = P(e.to);
+    const dx = q.x - here.x, dy = q.y - here.y, L = Math.hypot(dx, dy) || 1;
+    const ex = here.x + (dx / L) * 46, ey = here.y + (dy / L) * 46;
+    cx.strokeStyle = "rgba(150,165,205,.26)";
+    cx.lineWidth = 1.3; cx.setLineDash([3, 6]);
+    cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ex, ey); cx.stroke();
+    cx.setLineDash([]);
+    cx.fillStyle = "rgba(150,165,205,.45)";
+    cx.font = "600 11px ui-sans-serif,system-ui";
+    cx.textAlign = "center"; cx.fillText("?", ex + (dx / L) * 9, ey + (dy / L) * 9 + 4);
+  }
+
+  // the places you know
+  for (const id in NODES){
+    if (!S.known.has(id)) continue;
+    const n = NODES[id], p = P(id);
+    const isGoal = id === GOAL, isHere = id === S.at;
+    const col = isGoal ? COL.goal : COL[n.kind] || "#9fb0d8";
+
+    const t = S.revealedAt[id] ? (now - S.revealedAt[id]) / 900 : 2;
+    if (t < 1){
+      cx.strokeStyle = col + "aa"; cx.lineWidth = 2 * (1 - t);
+      cx.beginPath(); cx.arc(p.x, p.y, 10 + t * 34, 0, 7); cx.stroke();
+    }
+    if (isHere){
+      const pu = (Math.sin(now / 420) + 1) / 2;
+      cx.strokeStyle = `rgba(243,168,71,${.22 + pu * .4})`; cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(p.x, p.y, 15 + pu * 5, 0, 7); cx.stroke();
+    }
+    if (isGoal){
+      cx.fillStyle = col + "22";
+      cx.beginPath(); cx.arc(p.x, p.y, 17, 0, 7); cx.fill();
+    }
+
+    cx.fillStyle = S.visited.has(id) ? col : "#0a0e1a";
+    cx.strokeStyle = col; cx.lineWidth = 2;
+    cx.beginPath(); cx.arc(p.x, p.y, isGoal ? 8 : 6, 0, 7); cx.fill(); cx.stroke();
+
+    cx.font = (isHere || isGoal ? "600 " : "500 ") + "12px ui-sans-serif,system-ui";
+    cx.textAlign = "center";
+    cx.fillStyle = isHere ? "#fff" : isGoal ? COL.goal : "rgba(200,212,238,.8)";
+    cx.fillText(n.name, p.x, p.y - 15);
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ===================== render ===================== */
+function paint(){
+  $("clock").textContent = clock(S.min);
+  const left = LAST_BUS - S.min;
+  $("clock").style.color = left <= 20 ? "var(--rose)" : left <= 40 ? "var(--amber)" : "";
+  const c = Math.max(0, S.courage);
+  $("courbar").style.width = c + "%";
+  $("courbar").style.background = c < 30 ? "var(--rose)" : c < 60 ? "var(--amber)" : "var(--teal)";
+
+  // people standing here
+  const ppl = PEOPLE.filter((p) => p.at === S.at);
+  $("herehead").textContent = `People at ${NODES[S.at].name}`;
+  const pc = $("people"); pc.innerHTML = "";
+  if (!ppl.length) pc.innerHTML = `<span class="hint">Nobody here to ask. Empty street.</span>`;
+  for (const p of ppl){
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.innerHTML = `<b>${p.name}</b><small>${S.spoken.has(p.id) ? "spoken to · ask again" : p.look}</small>`;
+    b.onclick = () => openTalk(p);
+    pc.appendChild(b);
+  }
+
+  // where you can go
+  const mc = $("moves"); mc.innerHTML = "";
+  for (const e of ADJ[S.at]){
+    const b = document.createElement("button");
+    const k = S.known.has(e.to);
+    b.className = "chip" + (k ? "" : " unknown") + (e.to === GOAL ? " goal" : "");
+    b.innerHTML = k
+      ? `<b>${NODES[e.to].name}</b><small>${e.mode} · ${e.mins} min</small>`
+      : `<b>An unmarked road</b><small>you don't know where it goes</small>`;
+    b.onclick = () => move(e);
+    mc.appendChild(b);
+  }
+
+  const h = $("helpers");
+  h.innerHTML = S.helpers.length
+    ? S.helpers.map((x) => `<div>${x.name}</div>`).join("")
+    : `<div class="none">Nobody yet. You have not spoken to anyone.</div>`;
+}
+
+/* ===================== travel ===================== */
+function move(e){
+  if (S.over) return;
+  const blind = !S.known.has(e.to);
+  const cost = blind ? Math.round(e.mins * 1.6) : e.mins;
+  S.min += cost;
+  if (blind){
+    S.courage -= 7;
+    log(`You take the road because you have to take something. ${cost} minutes of not knowing.`, "bad");
+  } else {
+    log(`You travel to ${NODES[e.to].name}. ${cost} minutes.`);
+  }
+  reveal([e.to], true);
+  S.at = e.to;
+  S.visited.add(e.to);
+  if (e.to === GOAL) return finish(true);
+  check();
+  paint();
+}
+
+function reveal(ids, quiet){
+  const nw = [];
+  for (const id of ids){
+    if (!NODES[id] || S.known.has(id)) continue;
+    S.known.add(id);
+    S.revealedAt[id] = performance.now();
+    nw.push(NODES[id].name);
+  }
+  if (nw.length && !quiet) log(`The map opens up a little: ${nw.join(", ")}.`, "good");
+  return nw;
+}
+
+function check(){
+  if (S.over) return;
+  if (S.courage <= 0){ S.courage = 0; finish(false, "nerve"); }
+  else if (S.min >= LAST_BUS){ finish(false, "time"); }
+}
+
+/* ===================== talking ===================== */
+let cur = null, busy = false;
+function openTalk(p){
+  cur = p; busy = false;
+  $("npcname").textContent = p.name;
+  $("npclook").textContent = p.look;
+  $("speech").textContent = S.spoken.has(p.id)
+    ? "They glance up again, waiting."
+    : "They haven't noticed you yet. What do you say?";
+  $("speech").className = "speech think";
+  $("src").textContent = "—";
+  $("q").value = "";
+  $("talk").classList.add("on");
+  setTimeout(() => $("q").focus(), 40);
+}
+function closeTalk(){ $("talk").classList.remove("on"); cur = null; }
+
+async function send(){
+  if (!cur || busy || S.over) return;
+  const q = $("q").value.trim();
+  if (!q) return;
+  busy = true;
+  $("send").disabled = true;
+  $("q").value = "";
+  $("speech").className = "speech think";
+  $("speech").textContent = "…";
+
+  S.min += 2;
+  $("clock").textContent = clock(S.min);
+
+  const places = {};
+  for (const id of cur.knows) places[id] = NODES[id].name;
+
+  let data;
+  try{
+    const r = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        person: {
+          name: cur.name, look: cur.look, persona: cur.persona,
+          knows: cur.knows, warmthBias: cur.warmthBias, fallback: cur.fallback
+        },
+        places,
+        question: q,
+        state: {
+          clock: clock(S.min), atName: NODES[S.at].name, goalName: NODES[GOAL].name,
+          courage: S.courage, repeat: S.spoken.has(cur.id)
+        }
+      })
+    });
+    data = await r.json();
+  } catch {
+    data = { speech: cur.fallback, reveal: cur.knows, warmth: cur.warmthBias === "high" ? 3 : cur.warmthBias === "low" ? 0 : 2, source: "offline" };
+  }
+
+  $("speech").className = "speech";
+  $("speech").textContent = data.speech;
+  $("src").textContent = data.source || "—";
+
+  const d = [-14, -3, 6, 14][data.warmth ?? 2];
+  S.courage = Math.min(100, S.courage + d);
+  S.spoken.add(cur.id);
+
+  const got = reveal(data.reveal || [], true);
+  if (got.length) log(`${cur.name} tells you about ${got.join(", ")}.`, "good");
+
+  if (data.warmth >= 2 && !S.helpers.some((h) => h.name === cur.name)){
+    S.helpers.push({ name: cur.name, line: data.speech });
+  }
+  if (data.warmth === 0) log(`${cur.name} brushes you off. You feel small.`, "bad");
+  if (data.warmth === 3) log(`${cur.name} goes out of their way for you.`, "good");
+
+  busy = false; $("send").disabled = false; $("q").focus();
+  paint();
+  check();
+  if (S.over) closeTalk();
+}
+
+/* ===================== endings ===================== */
+function finish(won, why){
+  S.over = true;
+  $("end").classList.remove("hide");
+  const names = S.helpers.map((h) => h.name);
+  const list = names.length
+    ? `<ul>${S.helpers.map((h) => `<li><b>${h.name}</b> — “${h.line}”</li>`).join("")}</ul>`
+    : `<p style="color:var(--dim);font-style:italic">You got there without letting anyone help you. It was lonelier than it had to be.</p>`;
+
+  if (won){
+    $("endkick").textContent = `Arrived · ${clock(S.min)} · ${LAST_BUS - S.min} minutes to spare`;
+    $("endtitle").textContent = "You made it.";
+    $("endbody").innerHTML = `
+      <p>Your cousin is on the step of the depot, phone in hand, scanning faces.
+      You are late, and you are fine, and the city behind you is suddenly just a place.</p>
+      <div class="msg serif">A city isn't roads and buildings. It's the people who help you reach where you're going.</div>
+      <p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">${names.length} ${names.length === 1 ? "person" : "people"} got you here</p>
+      ${list}`;
+  } else if (why === "nerve"){
+    $("endkick").textContent = `Gave up · ${clock(S.min)}`;
+    $("endtitle").textContent = "You stopped asking.";
+    $("endbody").innerHTML = `
+      <p>You sit down on your bag and stop looking up at people. The city keeps moving
+      around you, full of people who would have helped, if you had asked one more.</p>
+      <div class="msg serif">The hardest part was never the map. It was opening your mouth.</div>
+      ${names.length ? `<p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">Who did try to help</p>${list}` : ""}`;
+  } else {
+    $("endkick").textContent = `Last bus gone · ${clock(S.min)}`;
+    $("endtitle").textContent = "7:40 came and went.";
+    $("endbody").innerHTML = `
+      <p>Somewhere across the city, the last bus pulls out of Nehru Nagar depot.
+      You will get there tomorrow. Tonight you learned the shape of a place by asking.</p>
+      <div class="msg serif">Guessing costs more than asking. It always did.</div>
+      ${names.length ? `<p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">Who helped along the way</p>${list}` : ""}`;
+  }
+}
+
+/* ===================== boot ===================== */
+function begin(){
+  S = fresh();
+  $("log").innerHTML = "";
+  log("You step off onto the platform. The noise is enormous.");
+  $("title").classList.add("hide");
+  $("end").classList.add("hide");
+  closeTalk();
+  fit(); paint();
+}
+
+$("start").onclick = begin;
+$("again").onclick = begin;
+$("send").onclick = send;
+$("leave").onclick = closeTalk;
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTalk(); });
+addEventListener("resize", fit);
+
+fit();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
