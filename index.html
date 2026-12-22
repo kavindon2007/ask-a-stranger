@@ -27,7 +27,8 @@
        background:linear-gradient(rgba(7,10,18,.88),rgba(7,10,18,0))}
   #hud.on{opacity:1}
   .stat b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:4px}
-  .stat span{font-variant-numeric:tabular-nums;font-size:19px;font-weight:600}
+  .stat span{font-variant-numeric:tabular-nums;font-size:19px;font-weight:600;display:block}
+  .stat small{display:block;font-size:10.5px;color:var(--dim);margin-top:2px;letter-spacing:.02em}
   .meter{width:128px}
   .bar{height:6px;border-radius:99px;background:#1b2240;overflow:hidden}
   .bar i{display:block;height:100%;width:0;border-radius:99px;transition:width .7s cubic-bezier(.3,.9,.4,1)}
@@ -95,7 +96,8 @@
   #title{background:#05070e}
   #tbg{position:absolute;inset:0;z-index:0}
   .tinner{position:relative;z-index:1;text-align:center;max-width:640px;animation:fadeUp 1.5s both .3s}
-  #logo{max-width:340px;max-height:190px;width:auto;height:auto;display:none;margin:0 auto 10px}
+  #logo{max-width:330px;max-height:300px;width:auto;height:auto;display:none;margin:0 auto 6px;
+        filter:drop-shadow(0 18px 44px rgba(0,0,0,.6))}
   #logo.on{display:block}
   .wordmark{font-size:clamp(44px,8vw,78px);letter-spacing:.11em;margin:0;font-weight:300;line-height:1.02}
   .wordmark b{font-weight:700;color:var(--amber);display:block;letter-spacing:.07em}
@@ -156,7 +158,7 @@
 <div id="stage"><canvas id="cv"></canvas></div>
 
 <div id="hud">
-  <div class="stat"><b>Time</b><span id="clock">5:50 PM</span></div>
+  <div class="stat"><b>Time</b><span id="clock">5:50 PM</span><small id="tleft">last bus in 110 min</small></div>
   <div class="stat meter"><b>Confidence <span class="pct" id="confpct">12%</span></b><div class="bar"><i id="confbar"></i></div></div>
   <div class="stat meter"><b>Fear <span class="pct" id="fearpct">100%</span></b><div class="bar"><i id="fearbar"></i></div></div>
   <div id="obj"><b>Getting to</b><span id="goalname">Nehru Nagar Bus Depot</span><small id="objsub">You have no idea where that is.</small></div>
@@ -231,7 +233,11 @@ const clock = m => { const h=Math.floor(m/60)%24, mm=String(m%60).padStart(2,"0"
   return `${h%12===0?12:h%12}:${mm} ${h<12?"AM":"PM"}`; };
 
 /* logo is optional — the wordmark stands in if it isn't there */
-$("logo").onload = () => { $("logo").classList.add("on"); $("wordmark").style.display = "none"; };
+$("logo").onload = () => {
+  $("logo").classList.add("on");
+  $("wordmark").style.display = "none";
+  document.querySelector(".tagline").style.display = "none";  // the logo already says it
+};
 $("logo").onerror = () => {};
 
 /* ===================== sound ===================== */
@@ -243,17 +249,17 @@ const sound = {
     master = AC.createGain(); master.gain.value = 1; master.connect(AC.destination);
     musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
   },
-  blip(f=520,d=.09,type="sine",vol=.09){
+  blip(f=520,d=.09,type="sine",vol=.125){
     if(!AC) return;
     const o=AC.createOscillator(), g=AC.createGain();
     o.type=type; o.frequency.value=f; g.gain.value=vol;
     g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+d);
     o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime+d);
   },
-  step(){ this.blip(88+Math.random()*36,.05,"triangle",.03); },
-  chime(){ this.blip(659,.13,"sine",.06); setTimeout(()=>this.blip(880,.18,"sine",.045),88); },
-  horn(){ this.blip(170,.38,"sawtooth",.045); },
-  sad(){ this.blip(190,.32,"sine",.06); }
+  step(){ this.blip(88+Math.random()*36,.05,"triangle",.045); },
+  chime(){ this.blip(659,.13,"sine",.085); setTimeout(()=>this.blip(880,.18,"sine",.065),88); },
+  horn(){ this.blip(170,.38,"sawtooth",.07); },
+  sad(){ this.blip(190,.32,"sine",.085); }
 };
 
 /* A slow four-chord loop with a sparse pentatonic melody over it.
@@ -269,10 +275,10 @@ const music = {
       const o = AC.createOscillator(), g = AC.createGain();
       o.type = i===2 ? "triangle" : "sine";
       o.frequency.value = CHORDS[0][i];
-      g.gain.value = .14; o.connect(g); g.connect(musicGain); o.start();
+      g.gain.value = .17; o.connect(g); g.connect(musicGain); o.start();
       this.voices.push({o,g});
     }
-    musicGain.gain.linearRampToValueAtTime(musicOn ? .055 : 0, AC.currentTime + 4);
+    musicGain.gain.linearRampToValueAtTime(musicOn ? .085 : 0, AC.currentTime + 4);
     this.next(); this.pluck();
   },
   next(){
@@ -289,7 +295,7 @@ const music = {
       const o=AC.createOscillator(), g=AC.createGain();
       o.type="triangle"; o.frequency.value=f;
       g.gain.setValueAtTime(.0001, AC.currentTime);
-      g.gain.exponentialRampToValueAtTime(.05, AC.currentTime+.04);
+      g.gain.exponentialRampToValueAtTime(.075, AC.currentTime+.04);
       g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+2.4);
       o.connect(g); g.connect(musicGain); o.start(); o.stop(AC.currentTime+2.5);
     }
@@ -297,7 +303,7 @@ const music = {
   },
   toggle(){
     musicOn = !musicOn;
-    if (AC) musicGain.gain.linearRampToValueAtTime(musicOn ? .055 : 0, AC.currentTime + .5);
+    if (AC) musicGain.gain.linearRampToValueAtTime(musicOn ? .085 : 0, AC.currentTime + .5);
     $("sound").textContent = musicOn ? "♪ music on" : "♪ music off";
   },
   fade(sec=3){ if (AC) musicGain.gain.linearRampToValueAtTime(0, AC.currentTime + sec); }
@@ -555,7 +561,7 @@ function arrive(id){
 function step(dt){
   if (S.over) { emotions(dt); return; }
   S.acc += dt;
-  while (S.acc > 2.3){ S.acc -= 2.3; S.min++; }
+  while (S.acc > 2.8){ S.acc -= 2.8; S.min++; }
 
   const talking = $("talk").classList.contains("on") || $("board").classList.contains("on");
   let dx=0, dy=0;
@@ -745,6 +751,9 @@ function hud(){
   $("clock").textContent = clock(S.min);
   const left = LAST_BUS-S.min;
   $("clock").style.color = left<=20?"var(--rose)":left<=40?"var(--amber)":"";
+  const tl=$("tleft");
+  tl.textContent = left<=0 ? "the last bus is gone" : `last bus in ${left} min`;
+  tl.style.color = left<=20?"var(--rose)":left<=40?"var(--amber)":"";
   const c=Math.round(S.conf), f=Math.round(S.fear);
   $("confbar").style.width=c+"%"; $("confpct").textContent=c+"%";
   $("fearbar").style.width=f+"%"; $("fearpct").textContent=f+"%";
