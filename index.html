@@ -4,654 +4,815 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ask a Stranger — your first journey alone</title>
-<meta name="description" content="A game about your first solo journey across an unfamiliar city. The map is dark. The only way to light it up is to ask people." />
+<meta name="description" content="Walk a city you don't know. The map is dark and nobody hands you directions — you have to stop someone and ask." />
 <style>
   :root{
-    --bg:#0a0e1a; --panel:#111728; --panel2:#161d33; --line:#243054;
-    --ink:#e8ecf7; --dim:#8b96b5; --dimmer:#5b678f;
-    --amber:#f3a847; --amber-soft:#f3a84722;
-    --teal:#4fd1c5; --rose:#f2726f; --green:#6ee7a8;
+    --bg:#070a12; --panel:#111728; --panel2:#161d33; --line:#243054;
+    --ink:#e8ecf7; --dim:#8b96b5;
+    --amber:#f3a847; --teal:#4fd1c5; --rose:#f2726f; --green:#6ee7a8;
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
+  html,body{height:100%;overflow:hidden}
   body{
-    margin:0; background:var(--bg); color:var(--ink);
+    margin:0;background:var(--bg);color:var(--ink);
     font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    -webkit-font-smoothing:antialiased; overflow:hidden;
+    -webkit-font-smoothing:antialiased;
   }
   button{font:inherit;color:inherit;cursor:pointer}
-  .serif{font-family:Georgia,"Iowan Old Style",'Times New Roman',serif}
+  .serif{font-family:Georgia,"Iowan Old Style","Times New Roman",serif}
+  canvas{display:block;width:100%;height:100%}
 
-  /* ---------- shell ---------- */
-  #app{display:flex;flex-direction:column;height:100vh;max-width:1320px;margin:0 auto}
-  header{
-    display:flex;align-items:center;gap:22px;padding:12px 20px;
-    border-bottom:1px solid var(--line);flex-shrink:0;
-  }
-  .brand{font-weight:600;letter-spacing:.2px;white-space:nowrap}
-  .brand small{display:block;font-weight:400;font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase}
-  .stat{display:flex;flex-direction:column;gap:4px;min-width:118px}
-  .stat b{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:.07em;text-transform:uppercase}
-  .stat span{font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}
-  .bar{height:7px;border-radius:99px;background:#1d2440;overflow:hidden;width:132px}
-  .bar i{display:block;height:100%;background:var(--teal);transition:width .45s cubic-bezier(.2,.8,.3,1),background .3s}
-  .goal{margin-left:auto;text-align:right;max-width:280px}
-  .goal b{font-size:11px;color:var(--dim);letter-spacing:.07em;text-transform:uppercase;display:block}
-  .goal span{color:var(--amber);font-weight:600}
+  #stage{position:fixed;inset:0}
 
-  /* ---------- main ---------- */
-  main{flex:1;display:grid;grid-template-columns:1fr 310px;min-height:0}
-  #mapwrap{position:relative;min-height:0;display:flex;flex-direction:column}
-  canvas{flex:1;width:100%;min-height:0;display:block}
+  /* ---------------- HUD ---------------- */
+  #hud{position:fixed;top:0;left:0;right:0;padding:14px 18px;pointer-events:none;
+       display:flex;gap:26px;align-items:flex-start;
+       background:linear-gradient(rgba(7,10,18,.9),rgba(7,10,18,0))}
+  .stat b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:3px}
+  .stat span{font-variant-numeric:tabular-nums;font-size:19px;font-weight:600}
+  .bar{height:7px;width:136px;border-radius:99px;background:#1b2240;overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;background:var(--teal);transition:width .4s,background .4s}
+  #obj{margin-left:auto;text-align:right}
+  #obj b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
+  #obj span{color:var(--amber);font-weight:600;font-size:15px}
+  #obj small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
 
-  aside{
-    border-left:1px solid var(--line);display:flex;flex-direction:column;
-    min-height:0;background:var(--panel);
-  }
-  .asec{padding:14px 16px;border-bottom:1px solid var(--line)}
-  .asec h3{margin:0 0 9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
-  #log{flex:1;overflow-y:auto;padding:12px 16px;font-size:13.5px;color:var(--dim)}
-  #log p{margin:0 0 9px;padding-left:11px;border-left:2px solid var(--line)}
-  #log p.good{border-color:var(--green);color:#b9c6e0}
-  #log p.bad{border-color:var(--rose);color:#b9c6e0}
-  #helpers div{font-size:13.5px;margin-bottom:6px;color:#c3cde4}
-  #helpers div::before{content:"♥";color:var(--rose);margin-right:7px;font-size:11px}
-  #helpers .none{color:var(--dim);font-style:italic}
-  #helpers .none::before{content:""}
+  /* ---------------- minimap ---------------- */
+  #mini{position:fixed;right:16px;bottom:16px;width:218px;height:150px;
+        border:1px solid var(--line);border-radius:10px;background:rgba(10,14,26,.84);
+        overflow:hidden;pointer-events:none}
+  #mini canvas{width:100%;height:100%}
+  #minilabel{position:fixed;right:16px;bottom:170px;font-size:10px;letter-spacing:.1em;
+             text-transform:uppercase;color:var(--dim);pointer-events:none}
 
-  /* ---------- bottom ---------- */
-  footer{
-    flex-shrink:0;border-top:1px solid var(--line);background:var(--panel);
-    padding:13px 20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;min-height:132px;
-  }
-  footer h3{margin:0 0 9px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{
-    background:var(--panel2);border:1px solid var(--line);border-radius:9px;
-    padding:8px 13px;text-align:left;transition:.16s;line-height:1.35;
-  }
-  .chip:hover{border-color:var(--amber);background:#1b2340;transform:translateY(-1px)}
-  .chip b{display:block;font-size:13.5px;font-weight:600}
-  .chip small{color:var(--dim);font-size:11.5px}
-  .chip.unknown{border-style:dashed}
-  .chip.unknown b{color:var(--dim);font-style:italic}
-  .chip.goal{border-color:var(--amber);background:var(--amber-soft)}
+  /* ---------------- toast / prompt ---------------- */
+  #prompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);
+          background:rgba(13,18,38,.94);border:1px solid var(--line);border-radius:10px;
+          padding:9px 16px;font-size:14px;display:none;pointer-events:none;white-space:nowrap}
+  #prompt.on{display:block}
+  #prompt kbd{background:var(--amber);color:#1a1200;border-radius:5px;padding:1px 7px;
+              font:700 12px ui-sans-serif,system-ui;margin-right:7px}
+  #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);
+         display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none}
+  .t{background:rgba(13,18,38,.94);border:1px solid var(--line);border-left:3px solid var(--teal);
+     border-radius:9px;padding:9px 16px;font-size:13.5px;animation:tin .4s both;max-width:440px}
+  .t.bad{border-left-color:var(--rose)} .t.warm{border-left-color:var(--amber)}
+  @keyframes tin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
 
-  /* ---------- dialogue ---------- */
-  #talk{
-    position:absolute;inset:0;background:rgba(6,9,18,.86);backdrop-filter:blur(3px);
-    display:none;align-items:center;justify-content:center;padding:26px;
-  }
+  /* ---------------- dialogue ---------------- */
+  #talk{position:fixed;inset:0;background:rgba(5,8,16,.84);backdrop-filter:blur(3px);
+        display:none;align-items:flex-end;justify-content:center;padding:30px;z-index:30}
   #talk.on{display:flex}
-  .card{
-    width:min(620px,100%);background:var(--panel);border:1px solid var(--line);
-    border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.6);
-  }
-  .who b{font-size:18px}
-  .who small{display:block;color:var(--dim);margin-top:3px;font-size:13px}
-  .speech{
-    margin:18px 0;padding:16px 18px;background:#0d1226;border-radius:12px;
-    border-left:3px solid var(--amber);font-size:16.5px;line-height:1.62;min-height:62px;
-  }
+  .card{width:min(660px,100%);background:var(--panel);border:1px solid var(--line);
+        border-radius:16px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+  .who b{font-size:18px} .who small{display:block;color:var(--dim);margin-top:2px;font-size:13px}
+  .speech{margin:16px 0;padding:15px 17px;background:#0d1226;border-radius:12px;
+          border-left:3px solid var(--amber);font-size:16.5px;line-height:1.62;min-height:58px}
   .speech.think{color:var(--dim);font-style:italic;border-left-color:var(--line)}
   .row{display:flex;gap:9px}
-  #q{
-    flex:1;background:#0d1226;border:1px solid var(--line);border-radius:10px;
-    padding:12px 14px;color:var(--ink);font:inherit;outline:none;
-  }
+  #q{flex:1;background:#0d1226;border:1px solid var(--line);border-radius:10px;
+     padding:12px 14px;color:var(--ink);font:inherit;outline:none}
   #q:focus{border-color:var(--amber)}
-  .btn{
-    background:var(--amber);border:none;color:#1a1200;font-weight:700;
-    border-radius:10px;padding:12px 19px;white-space:nowrap;
-  }
+  .btn{background:var(--amber);border:none;color:#1a1200;font-weight:700;border-radius:10px;
+       padding:12px 19px;white-space:nowrap}
   .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
   .btn:disabled{opacity:.45;cursor:default}
-  .hint{margin-top:11px;font-size:12px;color:var(--dim)}
+  .hint{margin-top:10px;font-size:12px;color:var(--dim)}
   .tag{float:right;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
        border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 
-  /* ---------- overlays ---------- */
-  .screen{
-    position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
-    justify-content:center;padding:30px;z-index:50;overflow-y:auto;
-  }
-  .screen.hide{display:none}
-  .inner{max-width:640px}
-  #end .inner{max-width:700px}
-  .inner h1{font-size:40px;margin:0 0 6px;line-height:1.1}
-  .inner h2{font-size:28px;margin:0 0 14px}
-  .kick{color:var(--amber);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:14px}
-  .inner p{color:#c3cde4;font-size:16px;line-height:1.7}
-  .inner ul{color:#c3cde4;font-size:15px;line-height:1.75;padding-left:19px}
-  .inner li{margin-bottom:5px}
-  .msg{border-left:3px solid var(--amber);padding:12px 18px;margin:22px 0;font-size:17px;line-height:1.6}
+  /* ---------------- boarding ---------------- */
+  #board{position:fixed;inset:0;background:rgba(5,8,16,.84);display:none;align-items:center;
+         justify-content:center;z-index:30;padding:30px}
+  #board.on{display:flex}
+  .bcard{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);
+         border-radius:16px;padding:22px}
+  .bcard h3{margin:0 0 4px;font-size:18px}
+  .bcard p{margin:0 0 16px;color:var(--dim);font-size:13.5px}
+  .dest{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);
+        border-radius:10px;padding:12px 15px;margin-bottom:8px;transition:.15s}
+  .dest:hover{border-color:var(--amber);transform:translateX(3px)}
+  .dest b{display:block;font-size:14.5px} .dest small{color:var(--dim);font-size:11.5px}
 
-  /* ---- the line of people: your route, drawn as a transit line ---- */
+  /* ---------------- screens ---------------- */
+  .screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
+          justify-content:center;padding:30px;z-index:50;overflow-y:auto}
+  .screen.hide{display:none}
+  .inner{max-width:650px} #end .inner{max-width:700px}
+  .inner h1{font-size:42px;margin:0 0 6px;line-height:1.08}
+  .inner h2{font-size:28px;margin:0 0 14px}
+  .kick{color:var(--amber);font-size:11px;letter-spacing:.17em;text-transform:uppercase;margin-bottom:13px}
+  .inner p{color:#c3cde4;font-size:16px;line-height:1.68}
+  .msg{border-left:3px solid var(--amber);padding:12px 18px;margin:22px 0;font-size:17px;line-height:1.6}
+  .keys{display:flex;gap:22px;margin:22px 0;flex-wrap:wrap}
+  .keys div{font-size:13.5px;color:var(--dim)}
+  .keys kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+            border-radius:6px;padding:3px 9px;font:600 12px ui-sans-serif,system-ui;color:var(--ink);margin-right:5px}
+
+  /* ---- ending: your route as a line of people ---- */
   .chainhead{margin:34px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
-  .tally{font-size:13px;color:var(--dim);margin:0 0 22px}
-  .tally b{color:var(--teal)}
+  .tally{font-size:13px;color:var(--dim);margin:0 0 22px} .tally b{color:var(--teal)}
   .chain{position:relative;padding-left:4px}
-  .link{
-    position:relative;display:flex;gap:16px;padding-bottom:26px;
-    opacity:0;animation:rise .55s cubic-bezier(.2,.8,.3,1) forwards;
-  }
-  .link::before{
-    content:"";position:absolute;left:6px;top:14px;bottom:-4px;width:2px;
-    background:linear-gradient(var(--teal),var(--teal));opacity:.3;
-  }
+  .link{position:relative;display:flex;gap:16px;padding-bottom:26px;opacity:0;
+        animation:rise .55s cubic-bezier(.2,.8,.3,1) forwards}
+  .link::before{content:"";position:absolute;left:6px;top:14px;bottom:-4px;width:2px;background:var(--teal);opacity:.3}
   .link:last-child::before{display:none}
-  .dot{
-    flex-shrink:0;width:14px;height:14px;border-radius:50%;margin-top:4px;
-    background:var(--bg);border:2px solid var(--teal);z-index:1;
-  }
+  .dot{flex-shrink:0;width:14px;height:14px;border-radius:50%;margin-top:4px;
+       background:var(--bg);border:2px solid var(--teal);z-index:1}
   .link.w3 .dot{background:var(--rose);border-color:var(--rose);box-shadow:0 0 0 5px rgba(242,114,111,.16)}
-  .link.w2 .dot{background:var(--teal);border-color:var(--teal)}
+  .link.w2 .dot{background:var(--teal)}
   .link.w1 .dot{background:transparent;border-color:var(--dim)}
   .link.w0 .dot{background:transparent;border-color:#3a4566}
   .link.end .dot{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 5px rgba(243,168,71,.16)}
-  .linkbody{padding-top:1px}
-  .lname{font-weight:600;font-size:15px;color:var(--ink)}
-  .lwhere{font-weight:400;font-size:11.5px;color:var(--dim);margin-left:10px;letter-spacing:.03em}
+  .lname{font-weight:600;font-size:15px}
+  .lwhere{font-weight:400;font-size:11.5px;color:var(--dim);margin-left:10px}
   .lline{margin-top:5px;font-size:16px;line-height:1.6;color:#c9d4ea}
   .lgave{margin-top:7px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal);opacity:.85}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  @media (max-width:900px){
-    main{grid-template-columns:1fr} aside{display:none}
-    header{gap:14px;flex-wrap:wrap} .goal{max-width:none}
-  }
+  @media (max-width:760px){#mini,#minilabel{display:none}}
 </style>
 </head>
 <body>
 
-<!-- ============ TITLE ============ -->
-<div class="screen" id="title">
-  <div class="inner">
-    <div class="kick">LARPATHON · Dec 22, 2026</div>
-    <h1 class="serif">Ask a Stranger</h1>
-    <p style="font-size:18px;color:var(--amber)">Your first journey alone, across a city you do not know.</p>
-    <p>
-      The train has left you at Kesarpur Junction. Your cousin is waiting at
-      <b>Nehru Nagar Bus Depot</b>, somewhere on the far side of the city, and the
-      last bus out leaves at <b>7:40 PM</b>. Your phone is dead. You have no map.
-    </p>
-    <p>
-      <b>So the map on your screen is dark.</b> The only thing that lights it up is a person.
-      Walk up to someone, ask them anything you like in your own words, and they answer
-      as themselves — a tea seller who has never taken the metro, a delivery rider with
-      eleven seconds to spare, a man under the flyover whom nobody ever asks.
-      Each one knows only their own corner of this city.
-    </p>
-    <p>
-      Guessing a road costs you time and nerve. Asking costs you only the courage
-      to open your mouth.
-    </p>
-    <p style="margin-top:26px">
-      <button class="btn" id="start">Step off the train</button>
-      <span class="hint" style="margin-left:12px">Takes about 5 minutes</span>
-    </p>
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<div id="hud">
+  <div class="stat"><b>Time</b><span id="clock">5:50 PM</span></div>
+  <div class="stat"><b>Confidence</b><div class="bar"><i id="confbar"></i></div></div>
+  <div id="obj"><b>Getting to</b><span id="goalname">Nehru Nagar Bus Depot</span><small id="objsub">You have no idea where that is.</small></div>
+</div>
+
+<div id="minilabel">What you know of Kesarpur</div>
+<div id="mini"><canvas id="mcv"></canvas></div>
+<div id="prompt"></div>
+<div id="toast"></div>
+
+<div id="talk">
+  <div class="card">
+    <div class="who"><b id="npcname"></b><small id="npclook"></small></div>
+    <div class="speech think" id="speech">…</div>
+    <div class="row">
+      <input id="q" placeholder="Say something — anything you like…" autocomplete="off" />
+      <button class="btn" id="send">Ask</button>
+      <button class="btn ghost" id="leave">Leave</button>
+    </div>
+    <div class="hint">They only know their own part of the city. <span class="tag" id="src">—</span></div>
   </div>
 </div>
 
-<!-- ============ GAME ============ -->
-<div id="app">
-  <header>
-    <div class="brand">Ask a Stranger<small>Kesarpur</small></div>
-    <div class="stat"><b>Time</b><span id="clock">5:50 PM</span></div>
-    <div class="stat"><b>Courage</b><div class="bar"><i id="courbar" style="width:100%"></i></div></div>
-    <div class="goal"><b>Getting to</b><span id="goalname">Nehru Nagar Bus Depot</span></div>
-  </header>
+<div id="board"><div class="bcard">
+  <h3 id="btitle"></h3><p id="bsub"></p><div id="bdest"></div>
+  <button class="btn ghost" id="bcancel" style="width:100%;margin-top:4px">Let it go</button>
+</div></div>
 
-  <main>
-    <div id="mapwrap">
-      <canvas id="map"></canvas>
-      <div id="talk">
-        <div class="card">
-          <div class="who"><b id="npcname"></b><small id="npclook"></small></div>
-          <div class="speech think" id="speech">…</div>
-          <div class="row">
-            <input id="q" placeholder="Say something — anything you like…" autocomplete="off" />
-            <button class="btn" id="send">Ask</button>
-            <button class="btn ghost" id="leave">Leave</button>
-          </div>
-          <div class="hint">
-            Type however you want. They only know their own part of the city.
-            <span class="tag" id="src">—</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <aside>
-      <div class="asec">
-        <h3>People who helped you</h3>
-        <div id="helpers"><div class="none">Nobody yet. You have not spoken to anyone.</div></div>
-      </div>
-      <div class="asec" style="border:none;padding-bottom:4px"><h3>Journey</h3></div>
-      <div id="log"><p>You step off onto the platform. The noise is enormous.</p></div>
-    </aside>
-  </main>
-
-  <footer>
-    <div>
-      <h3 id="herehead">People here</h3>
-      <div class="chips" id="people"></div>
-    </div>
-    <div>
-      <h3>Where you can go</h3>
-      <div class="chips" id="moves"></div>
-    </div>
-  </footer>
-</div>
+<!-- ============ TITLE ============ -->
+<div class="screen" id="title"><div class="inner">
+  <div class="kick">LARPATHON · Dec 22, 2026</div>
+  <h1 class="serif">Ask a Stranger</h1>
+  <p style="font-size:18px;color:var(--amber);margin-top:0">Your first journey alone, across a city you do not know.</p>
+  <p>The train has left you at Kesarpur Junction. Your cousin is waiting at
+     <b>Nehru Nagar Bus Depot</b>, somewhere across the city, and the last bus out
+     goes at <b>7:40 PM</b>. Your phone is dead. Nobody is coming to get you.</p>
+  <p><b>So the city is dark.</b> You can only see as far as you are brave enough to look.
+     There is no quest marker and no route line. The only thing that opens up this map
+     is a person — so you walk up to someone, and you ask.</p>
+  <p>They answer as themselves. The tea stall owner has never taken the metro. The
+     delivery rider has eleven seconds. The man under the flyover knows every bus in
+     the north, and nobody ever asks him anything.</p>
+  <div class="keys">
+    <div><kbd>W A S D</kbd>or<kbd>↑ ← ↓ →</kbd>walk</div>
+    <div><kbd>E</kbd>talk to someone · board a bus</div>
+    <div><kbd>Shift</kbd>hurry</div>
+  </div>
+  <p><button class="btn" id="start">Step off the train</button>
+     <span class="hint" style="margin-left:12px">Headphones on, if you have them</span></p>
+</div></div>
 
 <!-- ============ END ============ -->
-<div class="screen hide" id="end">
-  <div class="inner">
-    <div class="kick" id="endkick"></div>
-    <h2 class="serif" id="endtitle"></h2>
-    <div id="endbody"></div>
-    <p style="margin-top:26px"><button class="btn" id="again">Travel again</button></p>
-  </div>
-</div>
+<div class="screen hide" id="end"><div class="inner">
+  <div class="kick" id="endkick"></div>
+  <h2 class="serif" id="endtitle"></h2>
+  <div id="endbody"></div>
+  <p style="margin-top:26px"><button class="btn" id="again">Travel again</button></p>
+</div></div>
 
 <script type="module">
-import { NODES, EDGES, ADJ, PEOPLE, START, GOAL, START_MIN, LAST_BUS } from "./city.js";
+import { NODES, ADJ, PEOPLE, START, GOAL, START_MIN, LAST_BUS } from "./city.js";
+import * as Wd from "./world.js";
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), cx = cv.getContext("2d");
+const mcv = $("mcv"), mx = mcv.getContext("2d");
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+const clock = m => { const h=Math.floor(m/60)%24, mm=String(m%60).padStart(2,"0");
+  return `${h%12===0?12:h%12}:${mm} ${h<12?"AM":"PM"}`; };
+
+/* ===================== sound ===================== */
+let AC = null;
+const sound = {
+  on(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); },
+  blip(f=520, d=.09, type="sine", vol=.09){
+    if(!AC) return;
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type; o.frequency.value=f; g.gain.value=vol;
+    g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+d);
+    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+d);
+  },
+  step(){ this.blip(90+Math.random()*40, .05, "triangle", .035); },
+  chime(){ this.blip(660,.12,"sine",.07); setTimeout(()=>this.blip(880,.16,"sine",.055),85); },
+  horn(){ this.blip(180,.4,"sawtooth",.05); },
+  sad(){ this.blip(200,.3,"sine",.07); }
+};
 
 /* ===================== state ===================== */
-let S;
+let S, keys = {}, last = 0, cam = {x:0,y:0};
+
+function spawnPeople(){
+  const out = [];
+  for (const p of PEOPLE){
+    const list = PEOPLE.filter(q => q.at === p.at);
+    const i = list.indexOf(p), n = list.length;
+    const a = (i / n) * Math.PI * 2 + 0.7;
+    const r = 52;
+    const base = Wd.WP[p.at];
+    const pos = Wd.nearestOpen(base.x + Math.cos(a)*r, base.y + Math.sin(a)*r);
+    out.push({ ...p, x:pos.x, y:pos.y, phase: Math.random()*6.28 });
+  }
+  return out;
+}
+
+function ambient(){
+  const out = [];
+  for (const s of Wd.SEGS){
+    const n = 2;
+    for (let i=0;i<n;i++){
+      const t = .2 + Math.random()*.6;
+      const x = s.p.x + (s.q.x-s.p.x)*t, y = s.p.y + (s.q.y-s.p.y)*t;
+      const pos = Wd.nearestOpen(x,y);
+      out.push({ x:pos.x, y:pos.y, hx:pos.x, hy:pos.y,
+                 dir: Math.random()*6.28, sp: 22+Math.random()*26,
+                 tone: Math.random(), phase: Math.random()*6.28 });
+    }
+  }
+  return out;
+}
+
 function fresh(){
+  const st = Wd.WP[START];
   return {
-    at: START,
-    min: START_MIN,
-    courage: 100,
-    known: new Set([START]),
-    visited: new Set([START]),
+    px: st.x, py: st.y + 40, vx:0, vy:0, face:1, walkPhase:0, moving:false,
+    min: START_MIN, acc: 0,
+    conf: 100,
+    known: new Set([START]),        // places you've been told about
+    found: new Set([START]),        // places you've physically reached
     spoken: new Set(),
-    helpers: [],          // {name, line}
-    chain: [],            // the spine of the ending: who handed you what, in order
-    rebuffs: 0,           // people who had no time for you
-    asked: 0,             // times you opened your mouth
-    revealedAt: {},       // nodeId -> ms, for the glow
-    over: false
+    chain: [], helpers: [], rebuffs: 0, asked: 0,
+    explored: new Uint8Array(Wd.GW*Wd.GH),
+    people: spawnPeople(),
+    crowd: ambient(),
+    vehicles: [],
+    at: START, over: false, stepT: 0, lostT: 0,
+    jitter: {}
   };
 }
 
-/* ===================== helpers ===================== */
-const $ = (id) => document.getElementById(id);
-const clock = (m) => {
-  const h24 = Math.floor(m / 60) % 24, mm = String(m % 60).padStart(2, "0");
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h}:${mm} ${h24 < 12 ? "AM" : "PM"}`;
-};
-function log(text, cls){
-  const p = document.createElement("p");
-  if (cls) p.className = cls;
-  p.textContent = text;
-  $("log").prepend(p);
+/* places you've been told about but not yet found sit on the minimap
+   roughly, not exactly — you still have to go and find them */
+function jitterFor(id){
+  if (!S.jitter[id]){
+    const a = (id.charCodeAt(0)*37 + id.length*91) % 628 / 100;
+    S.jitter[id] = { x: Math.cos(a)*120, y: Math.sin(a)*120 };
+  }
+  return S.jitter[id];
 }
 
-/* ===================== map ===================== */
-const cv = $("map"), cx = cv.getContext("2d");
-const W = 900, H = 620;
-let view = { s: 1, ox: 0, oy: 0 };
-
-function fit(){
-  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  cv.width = r.width * dpr; cv.height = r.height * dpr;
-  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const s = Math.min(r.width / W, r.height / H) * 0.94;
-  view = { s, ox: (r.width - W * s) / 2, oy: (r.height - H * s) / 2 };
+/* ===================== toasts ===================== */
+function toast(text, cls){
+  const d = document.createElement("div");
+  d.className = "t" + (cls ? " "+cls : "");
+  d.textContent = text;
+  $("toast").appendChild(d);
+  setTimeout(()=>{ d.style.transition="opacity .5s"; d.style.opacity=0;
+                   setTimeout(()=>d.remove(),520); }, 3400);
 }
-const P = (id) => ({ x: NODES[id].x * view.s + view.ox, y: NODES[id].y * view.s + view.oy });
 
-const COL = {
-  rail:"#8b9bd4", bus:"#6ee7a8", metro:"#4fd1c5", place:"#f3a847", road:"#b7a5d8", goal:"#f3a847"
-};
-
-function draw(){
-  const r = cv.getBoundingClientRect();
-  cx.clearRect(0, 0, r.width, r.height);
-  if (!S) return;
-  const now = performance.now();
-
-  // faint ghosts of unknown places, so the city feels bigger than you know it
+/* ===================== vehicles ===================== */
+/* Buses and trains run to their own clock. Miss one and you wait. */
+function initVehicles(){
+  const v = [];
+  const seen = new Set();
   for (const id in NODES){
-    if (S.known.has(id)) continue;
-    const p = P(id);
-    cx.fillStyle = "rgba(120,140,190,.07)";
-    cx.beginPath(); cx.arc(p.x, p.y, 3.5, 0, 7); cx.fill();
-  }
-
-  // edges between two places you know about
-  for (const [a, b, mode] of EDGES){
-    if (!S.known.has(a) || !S.known.has(b)) continue;
-    const p = P(a), q = P(b);
-    cx.strokeStyle = mode === "walk" ? "rgba(140,160,210,.3)" : COL[mode] + "55";
-    cx.lineWidth = mode === "walk" ? 1.4 : 2.6;
-    cx.setLineDash(mode === "walk" ? [5, 5] : []);
-    cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(q.x, q.y); cx.stroke();
-  }
-  cx.setLineDash([]);
-
-  // roads leading out of where you stand that you cannot name yet
-  const here = P(S.at);
-  for (const e of ADJ[S.at]){
-    if (S.known.has(e.to)) continue;
-    const q = P(e.to);
-    const dx = q.x - here.x, dy = q.y - here.y, L = Math.hypot(dx, dy) || 1;
-    const ex = here.x + (dx / L) * 46, ey = here.y + (dy / L) * 46;
-    cx.strokeStyle = "rgba(150,165,205,.26)";
-    cx.lineWidth = 1.3; cx.setLineDash([3, 6]);
-    cx.beginPath(); cx.moveTo(here.x, here.y); cx.lineTo(ex, ey); cx.stroke();
-    cx.setLineDash([]);
-    cx.fillStyle = "rgba(150,165,205,.45)";
-    cx.font = "600 11px ui-sans-serif,system-ui";
-    cx.textAlign = "center"; cx.fillText("?", ex + (dx / L) * 9, ey + (dy / L) * 9 + 4);
-  }
-
-  // the places you know
-  for (const id in NODES){
-    if (!S.known.has(id)) continue;
-    const n = NODES[id], p = P(id);
-    const isGoal = id === GOAL, isHere = id === S.at;
-    const col = isGoal ? COL.goal : COL[n.kind] || "#9fb0d8";
-
-    const t = S.revealedAt[id] ? (now - S.revealedAt[id]) / 900 : 2;
-    if (t < 1){
-      cx.strokeStyle = col + "aa"; cx.lineWidth = 2 * (1 - t);
-      cx.beginPath(); cx.arc(p.x, p.y, 10 + t * 34, 0, 7); cx.stroke();
+    for (const e of ADJ[id]){
+      if (e.mode === "walk") continue;
+      const key = [id, e.to].sort().join("|") + e.mode;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      v.push({ a:id, b:e.to, mode:e.mode, mins:e.mins,
+               t: Math.random()*34, period: e.mode==="metro"?26:38, dwell:9 });
     }
-    if (isHere){
-      const pu = (Math.sin(now / 420) + 1) / 2;
-      cx.strokeStyle = `rgba(243,168,71,${.22 + pu * .4})`; cx.lineWidth = 2;
-      cx.beginPath(); cx.arc(p.x, p.y, 15 + pu * 5, 0, 7); cx.stroke();
-    }
-    if (isGoal){
-      cx.fillStyle = col + "22";
-      cx.beginPath(); cx.arc(p.x, p.y, 17, 0, 7); cx.fill();
-    }
-
-    cx.fillStyle = S.visited.has(id) ? col : "#0a0e1a";
-    cx.strokeStyle = col; cx.lineWidth = 2;
-    cx.beginPath(); cx.arc(p.x, p.y, isGoal ? 8 : 6, 0, 7); cx.fill(); cx.stroke();
-
-    cx.font = (isHere || isGoal ? "600 " : "500 ") + "12px ui-sans-serif,system-ui";
-    cx.textAlign = "center";
-    cx.fillStyle = isHere ? "#fff" : isGoal ? COL.goal : "rgba(200,212,238,.8)";
-    cx.fillText(n.name, p.x, p.y - 15);
   }
-  requestAnimationFrame(draw);
+  return v;
+}
+const atStop = v => (v.t % v.period) < v.dwell;
+
+/* ===================== input ===================== */
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === "e") interact();
+  if (k === "escape"){ closeTalk(); $("board").classList.remove("on"); }
+  if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
+});
+addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+addEventListener("blur", () => keys = {});
+
+/* ===================== interaction ===================== */
+function nearestPerson(){
+  let best = null, bd = 78;
+  for (const p of S.people){
+    const d = Math.hypot(p.x - S.px, p.y - S.py);
+    if (d < bd){ bd = d; best = p; }
+  }
+  return best;
+}
+function vehicleHere(){
+  const here = Wd.placeAt(S.px, S.py);
+  if (!here) return null;
+  for (const v of S.vehicles){
+    if ((v.a === here || v.b === here) && atStop(v)) return { v, from: here };
+  }
+  return null;
 }
 
-/* ===================== render ===================== */
-function paint(){
-  $("clock").textContent = clock(S.min);
-  const left = LAST_BUS - S.min;
-  $("clock").style.color = left <= 20 ? "var(--rose)" : left <= 40 ? "var(--amber)" : "";
-  const c = Math.max(0, S.courage);
-  $("courbar").style.width = c + "%";
-  $("courbar").style.background = c < 30 ? "var(--rose)" : c < 60 ? "var(--amber)" : "var(--teal)";
-
-  // people standing here
-  const ppl = PEOPLE.filter((p) => p.at === S.at);
-  $("herehead").textContent = `People at ${NODES[S.at].name}`;
-  const pc = $("people"); pc.innerHTML = "";
-  if (!ppl.length) pc.innerHTML = `<span class="hint">Nobody here to ask. Empty street.</span>`;
-  for (const p of ppl){
-    const b = document.createElement("button");
-    b.className = "chip";
-    b.innerHTML = `<b>${p.name}</b><small>${S.spoken.has(p.id) ? "spoken to · ask again" : p.look}</small>`;
-    b.onclick = () => openTalk(p);
-    pc.appendChild(b);
-  }
-
-  // where you can go
-  const mc = $("moves"); mc.innerHTML = "";
-  for (const e of ADJ[S.at]){
-    const b = document.createElement("button");
-    const k = S.known.has(e.to);
-    b.className = "chip" + (k ? "" : " unknown") + (e.to === GOAL ? " goal" : "");
-    b.innerHTML = k
-      ? `<b>${NODES[e.to].name}</b><small>${e.mode} · ${e.mins} min</small>`
-      : `<b>An unmarked road</b><small>you don't know where it goes</small>`;
-    b.onclick = () => move(e);
-    mc.appendChild(b);
-  }
-
-  const h = $("helpers");
-  h.innerHTML = S.helpers.length
-    ? S.helpers.map((x) => `<div>${x.name}</div>`).join("")
-    : `<div class="none">Nobody yet. You have not spoken to anyone.</div>`;
+function interact(){
+  if (S.over || $("talk").classList.contains("on") || $("board").classList.contains("on")) return;
+  const p = nearestPerson();
+  if (p) return openTalk(p);
+  const ride = vehicleHere();
+  if (ride) return openBoard(ride.from);
 }
 
-/* ===================== travel ===================== */
-function move(e){
-  if (S.over) return;
-  const blind = !S.known.has(e.to);
-  const cost = blind ? Math.round(e.mins * 1.6) : e.mins;
-  S.min += cost;
-  if (blind){
-    S.courage -= 7;
-    log(`You take the road because you have to take something. ${cost} minutes of not knowing.`, "bad");
-  } else {
-    log(`You travel to ${NODES[e.to].name}. ${cost} minutes.`);
-  }
-  reveal([e.to], true);
-  S.at = e.to;
-  S.visited.add(e.to);
-  if (e.to === GOAL) return finish(true);
-  check();
-  paint();
-}
-
-function reveal(ids, quiet){
-  const nw = [];
-  for (const id of ids){
-    if (!NODES[id] || S.known.has(id)) continue;
-    S.known.add(id);
-    S.revealedAt[id] = performance.now();
-    nw.push(NODES[id].name);
-  }
-  if (nw.length && !quiet) log(`The map opens up a little: ${nw.join(", ")}.`, "good");
-  return nw;
-}
-
-function check(){
-  if (S.over) return;
-  if (S.courage <= 0){ S.courage = 0; finish(false, "nerve"); }
-  else if (S.min >= LAST_BUS){ finish(false, "time"); }
-}
-
-/* ===================== talking ===================== */
+/* ===================== dialogue ===================== */
 let cur = null, busy = false;
 function openTalk(p){
-  cur = p; busy = false;
+  cur = p; busy = false; sound.on();
   $("npcname").textContent = p.name;
   $("npclook").textContent = p.look;
-  $("speech").textContent = S.spoken.has(p.id)
-    ? "They glance up again, waiting."
-    : "They haven't noticed you yet. What do you say?";
   $("speech").className = "speech think";
+  $("speech").textContent = S.spoken.has(p.id) ? "They look up again, waiting."
+                                               : "They haven't noticed you yet. What do you say?";
   $("src").textContent = "—";
   $("q").value = "";
   $("talk").classList.add("on");
-  setTimeout(() => $("q").focus(), 40);
+  setTimeout(()=>$("q").focus(), 40);
 }
 function closeTalk(){ $("talk").classList.remove("on"); cur = null; }
 
 async function send(){
   if (!cur || busy || S.over) return;
-  const q = $("q").value.trim();
-  if (!q) return;
-  busy = true;
-  $("send").disabled = true;
-  $("q").value = "";
-  $("speech").className = "speech think";
-  $("speech").textContent = "…";
-
+  const q = $("q").value.trim(); if (!q) return;
+  busy = true; $("send").disabled = true; $("q").value = "";
+  $("speech").className = "speech think"; $("speech").textContent = "…";
   S.min += 2;
-  $("clock").textContent = clock(S.min);
 
   const places = {};
   for (const id of cur.knows) places[id] = NODES[id].name;
 
   let data;
-  try{
+  try {
     const r = await fetch("/api/ask", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+      method:"POST", headers:{"content-type":"application/json"},
       body: JSON.stringify({
-        person: {
-          name: cur.name, look: cur.look, persona: cur.persona,
-          knows: cur.knows, warmthBias: cur.warmthBias, fallback: cur.fallback
-        },
-        places,
-        question: q,
-        state: {
-          clock: clock(S.min), atName: NODES[S.at].name, goalName: NODES[GOAL].name,
-          courage: S.courage, repeat: S.spoken.has(cur.id)
-        }
+        person:{ name:cur.name, look:cur.look, persona:cur.persona,
+                 knows:cur.knows, warmthBias:cur.warmthBias, fallback:cur.fallback },
+        places, question:q,
+        state:{ clock:clock(S.min), atName:NODES[Wd.placeAt(S.px,S.py)||S.at].name,
+                goalName:NODES[GOAL].name, courage:S.conf, repeat:S.spoken.has(cur.id) }
       })
     });
     data = await r.json();
   } catch {
-    data = { speech: cur.fallback, reveal: cur.knows, warmth: cur.warmthBias === "high" ? 3 : cur.warmthBias === "low" ? 0 : 2, source: "offline" };
+    data = { speech:cur.fallback, reveal:cur.knows,
+             warmth: cur.warmthBias==="high"?3:cur.warmthBias==="low"?0:2, source:"offline" };
   }
 
   $("speech").className = "speech";
   $("speech").textContent = data.speech;
   $("src").textContent = data.source || "—";
 
-  const d = [-14, -3, 6, 14][data.warmth ?? 2];
-  S.courage = Math.min(100, S.courage + d);
+  S.conf = clamp(S.conf + [-14,-3,6,14][data.warmth ?? 2], 0, 100);
   S.spoken.add(cur.id);
-
-  const got = reveal(data.reveal || [], true);
-  if (got.length) log(`${cur.name} tells you about ${got.join(", ")}.`, "good");
-
   S.asked++;
-  // The chain is the ending. Every link is a person and the piece of city they gave you.
-  if (got.length || data.warmth >= 2){
-    S.chain.push({
-      name: cur.name, look: cur.look, line: data.speech,
-      warmth: data.warmth ?? 2, gave: got, at: NODES[S.at].name, clock: clock(S.min)
-    });
+
+  const got = [];
+  for (const id of (data.reveal || [])){
+    if (!NODES[id] || S.known.has(id)) continue;
+    S.known.add(id); got.push(NODES[id].name);
   }
-  if (data.warmth >= 2 && !S.helpers.some((h) => h.name === cur.name)){
-    S.helpers.push({ name: cur.name, line: data.speech });
+  if (got.length){ sound.chime(); toast(`${cur.name} tells you roughly where to find ${got.join(" and ")}. Go and look.`); }
+  if (got.length || (data.warmth ?? 2) >= 2){
+    S.chain.push({ name:cur.name, look:cur.look, line:data.speech, warmth:data.warmth ?? 2,
+                   gave:got, at:NODES[Wd.placeAt(S.px,S.py)||S.at].name, clock:clock(S.min) });
   }
-  if (data.warmth === 0){ S.rebuffs++; log(`${cur.name} brushes you off. You feel small.`, "bad"); }
-  if (data.warmth === 3) log(`${cur.name} goes out of their way for you.`, "good");
+  if ((data.warmth ?? 2) >= 2 && !S.helpers.some(h=>h.name===cur.name))
+    S.helpers.push({ name:cur.name, line:data.speech });
+  if (data.warmth === 0){ S.rebuffs++; sound.sad(); toast(`${cur.name} has no time for you.`, "bad"); }
+  if (data.warmth === 3) toast(`${cur.name} goes out of their way for you.`, "warm");
 
   busy = false; $("send").disabled = false; $("q").focus();
-  paint();
-  check();
-  if (S.over) closeTalk();
+  if (S.conf <= 0) { closeTalk(); finish(false,"nerve"); }
 }
 
-/* ===================== endings =====================
-   The whole game exists for this screen. You do not get a score.
-   You get your route back, redrawn as a transit line on which every
-   stop is a person — in the order they helped you, in their own words.
------------------------------------------------------------------ */
-
-const COPY = {
-  win: {
-    kick: () => `Arrived · ${clock(S.min)} · ${LAST_BUS - S.min} min to spare`,
-    title: "You made it.",
-    body: `Your cousin is on the step of the depot, phone in hand, scanning faces.
-           You are late, and you are fine, and the city behind you has stopped being frightening.
-           It is just a place now. You know some people in it.`,
-    msg: "A city isn't roads and buildings. It's the people who help you reach where you're going.",
-    head: "This is how you got here"
-  },
-  nerve: {
-    kick: () => `You stopped asking · ${clock(S.min)}`,
-    title: "You sat down on your bag.",
-    body: `You stop looking up at people. The city keeps moving around you — full of
-           people who would have helped, if you had asked one more of them.`,
-    msg: "The hardest part was never the map. It was opening your mouth.",
-    head: "How far they had already carried you"
-  },
-  time: {
-    kick: () => `Last bus gone · ${clock(S.min)}`,
-    title: "7:40 came and went.",
-    body: `Somewhere across the city the last bus pulls out of Nehru Nagar depot without you.
-           You'll get there tomorrow. Tonight you learned the shape of a place by asking.`,
-    msg: "Guessing costs more than asking. It always did.",
-    head: "Who got you as far as you got"
+/* ===================== boarding ===================== */
+function openBoard(from){
+  const opts = [];
+  for (const v of S.vehicles){
+    if (!atStop(v)) continue;
+    if (v.a !== from && v.b !== from) continue;
+    const to = v.a === from ? v.b : v.a;
+    opts.push({ to, mode:v.mode, mins:v.mins, known:S.known.has(to) });
   }
+  if (!opts.length) return;
+  $("btitle").textContent = { metro:"A train is at the platform", auto:"An auto is waiting", bus:"A bus is at the stop" }[opts[0].mode] || "A bus is at the stop";
+  $("bsub").textContent = "It won't wait long.";
+  const box = $("bdest"); box.innerHTML = "";
+  for (const o of opts){
+    const b = document.createElement("button");
+    b.className = "dest";
+    b.innerHTML = o.known
+      ? `<b>${NODES[o.to].name}</b><small>${o.mode} · ${o.mins} min</small>`
+      : `<b>Somewhere you don't know</b><small>the board is too faded to read</small>`;
+    b.onclick = () => ride(o);
+    box.appendChild(b);
+  }
+  $("board").classList.add("on");
+  sound.horn();
+}
+function ride(o){
+  $("board").classList.remove("on");
+  S.min += o.mins;
+  const p = Wd.nearestOpen(Wd.WP[o.to].x, Wd.WP[o.to].y + 46);
+  S.px = p.x; S.py = p.y;
+  arrive(o.to);
+  toast(`${o.mins} minutes later you get down at ${NODES[o.to].name}.`);
+  check();
+}
+
+/* ===================== arriving ===================== */
+function arrive(id){
+  S.at = id;
+  if (!S.found.has(id)){
+    S.found.add(id); S.known.add(id);
+    sound.chime();
+    toast(`You find it: ${NODES[id].name}. ${NODES[id].blurb}`);
+    S.conf = clamp(S.conf + 4, 0, 100);
+  }
+  if (id === GOAL) finish(true);
+}
+
+/* ===================== loop ===================== */
+function step(dt){
+  if (S.over) return;
+
+  // clock: about one city minute every 2.3 seconds
+  S.acc += dt;
+  while (S.acc > 2.3){ S.acc -= 2.3; S.min++; }
+
+  const talking = $("talk").classList.contains("on") || $("board").classList.contains("on");
+  let dx = 0, dy = 0;
+  if (!talking){
+    if (keys.a || keys.arrowleft) dx -= 1;
+    if (keys.d || keys.arrowright) dx += 1;
+    if (keys.w || keys.arrowup) dy -= 1;
+    if (keys.s || keys.arrowdown) dy += 1;
+  }
+  const len = Math.hypot(dx,dy);
+  S.moving = len > 0;
+  const rush = keys.shift ? 1.55 : 1;
+  const sp = 176 * rush;
+  if (len){
+    dx/=len; dy/=len;
+    if (dx) S.face = dx > 0 ? 1 : -1;
+    const nx = S.px + dx*sp*dt, ny = S.py + dy*sp*dt;
+    if (Wd.walkable(nx, S.py)) S.px = nx;
+    if (Wd.walkable(S.px, ny)) S.py = ny;
+    S.walkPhase += dt * (rush>1 ? 13 : 9);
+    S.stepT += dt * rush;
+    if (S.stepT > .32){ S.stepT = 0; sound.step(); }
+    if (rush > 1){ S.acc += dt * .8; }           // hurrying burns the clock
+  }
+
+  // remember where you've walked
+  const gx = (S.px/Wd.CELL)|0, gy = (S.py/Wd.CELL)|0, R = 11;
+  for (let y=-R;y<=R;y++) for (let x=-R;x<=R;x++){
+    if (x*x+y*y > R*R) continue;
+    const ix = gx+x, iy = gy+y;
+    if (ix>=0&&iy>=0&&ix<Wd.GW&&iy<Wd.GH) S.explored[iy*Wd.GW+ix] = 1;
+  }
+
+  const here = Wd.placeAt(S.px, S.py);
+  if (here && here !== S.at) arrive(here);
+  else if (!here) S.at = S.at;
+
+  // walking through streets you don't know wears you down
+  if (S.moving && !here){
+    S.lostT += dt;
+    if (S.lostT > 2.4){ S.lostT = 0; S.conf = clamp(S.conf - 0.8, 0, 100); }
+  }
+
+  for (const v of S.vehicles) v.t += dt;
+  for (const c of S.crowd){
+    const nx = c.x + Math.cos(c.dir)*c.sp*dt, ny = c.y + Math.sin(c.dir)*c.sp*dt;
+    if (Wd.walkable(nx,ny) && Math.hypot(nx-c.hx, ny-c.hy) < 190){ c.x=nx; c.y=ny; }
+    else c.dir += 1.6 + Math.random();
+    c.phase += dt*7;
+  }
+
+  if (S.conf <= 0) return finish(false,"nerve");
+  if (S.min >= LAST_BUS) return finish(false,"time");
+}
+function check(){ if (S.conf<=0) finish(false,"nerve"); else if (S.min>=LAST_BUS) finish(false,"time"); }
+
+/* ===================== drawing ===================== */
+function fit(){
+  const d = devicePixelRatio||1;
+  cv.width = innerWidth*d; cv.height = innerHeight*d;
+  cx.setTransform(d,0,0,d,0,0);
+  const r = mcv.getBoundingClientRect();
+  mcv.width = r.width*d; mcv.height = r.height*d;
+  mx.setTransform(d,0,0,d,0,0);
+}
+addEventListener("resize", fit);
+
+function figure(g, x, y, phase, moving, col, scale=1, face=1){
+  const sw = moving ? Math.sin(phase)*4.4 : 0;
+  g.save(); g.translate(x,y); g.scale(scale*face, scale);
+  g.fillStyle = "rgba(0,0,0,.34)";
+  g.beginPath(); g.ellipse(0, 3, 9, 3.6, 0, 0, 7); g.fill();
+  g.strokeStyle = col; g.lineWidth = 3; g.lineCap = "round";
+  g.beginPath(); g.moveTo(-1.5, -2); g.lineTo(-1.5+sw*.5, 3);
+                 g.moveTo(1.5, -2);  g.lineTo(1.5-sw*.5, 3); g.stroke();
+  g.fillStyle = col;
+  g.beginPath(); g.roundRect(-5, -15, 10, 14, 4); g.fill();
+  g.strokeStyle = col; g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(-5,-12); g.lineTo(-7-sw*.3,-5);
+                 g.moveTo(5,-12);  g.lineTo(7+sw*.3,-5); g.stroke();
+  g.fillStyle = "#e3c9a8";
+  g.beginPath(); g.arc(0,-19,5.2,0,7); g.fill();
+  g.restore();
+}
+
+function draw(){
+  const w = innerWidth, h = innerHeight;
+  cam.x += (S.px - w/2 - cam.x) * .12;
+  cam.y += (S.py - h/2 - cam.y) * .12;
+  cam.x = clamp(cam.x, 0, Math.max(0, Wd.W - w));
+  cam.y = clamp(cam.y, 0, Math.max(0, Wd.H - h));
+
+  cx.fillStyle = "#070a12"; cx.fillRect(0,0,w,h);
+  cx.save(); cx.translate(-cam.x, -cam.y);
+
+  const L = cam.x-70, R = cam.x+w+70, T = cam.y-70, B = cam.y+h+70;
+
+  // roads
+  cx.fillStyle = "#171d2e";
+  const c0 = Math.max(0,(L/Wd.CELL)|0), c1 = Math.min(Wd.GW-1,(R/Wd.CELL)|0);
+  const r0 = Math.max(0,(T/Wd.CELL)|0), r1 = Math.min(Wd.GH-1,(B/Wd.CELL)|0);
+  for (let gy=r0; gy<=r1; gy++) for (let gx=c0; gx<=c1; gx++)
+    if (Wd.MASK[gy*Wd.GW+gx]) cx.fillRect(gx*Wd.CELL, gy*Wd.CELL, Wd.CELL+1, Wd.CELL+1);
+
+  // plazas
+  for (const id in Wd.WP){
+    const p = Wd.WP[id];
+    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    cx.fillStyle = id===GOAL ? "rgba(243,168,71,.09)" : "rgba(79,209,197,.05)";
+    cx.beginPath(); cx.arc(p.x,p.y,Wd.PLAZA_R,0,7); cx.fill();
+  }
+
+  // buildings
+  for (const b of Wd.BUILDINGS){
+    if (b.x>R||b.x+b.w<L||b.y>B||b.y+b.h<T) continue;
+    const t = b.tone;
+    cx.fillStyle = `rgb(${18+t*16|0},${22+t*18|0},${38+t*22|0})`;
+    cx.fillRect(b.x,b.y,b.w,b.h);
+    cx.fillStyle = "rgba(0,0,0,.3)"; cx.fillRect(b.x,b.y+b.h-5,b.w,5);
+    if (b.lit){
+      cx.fillStyle = "rgba(243,200,120,.16)";
+      for (let i=0;i<3;i++) for (let j=0;j<2;j++)
+        cx.fillRect(b.x+8+i*(b.w-16)/3, b.y+9+j*(b.h-20)/2, 7, 8);
+    }
+  }
+
+  // props
+  for (const p of Wd.PROPS){
+    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    if (p.kind === "lamp"){
+      cx.strokeStyle="#39425e"; cx.lineWidth=2.4;
+      cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(p.x,p.y-20); cx.stroke();
+      const g = cx.createRadialGradient(p.x,p.y-22,2,p.x,p.y-22,52);
+      g.addColorStop(0,"rgba(243,200,120,.24)"); g.addColorStop(1,"rgba(243,200,120,0)");
+      cx.fillStyle=g; cx.beginPath(); cx.arc(p.x,p.y-22,52,0,7); cx.fill();
+      cx.fillStyle="#f3c878"; cx.beginPath(); cx.arc(p.x,p.y-22,3,0,7); cx.fill();
+    } else {
+      cx.fillStyle="#1d3a2c"; cx.beginPath(); cx.arc(p.x,p.y-12,11,0,7); cx.fill();
+      cx.fillStyle="#2a2016"; cx.fillRect(p.x-1.6,p.y-12,3.2,12);
+    }
+  }
+
+  // vehicles at stops
+  for (const v of S.vehicles){
+    if (!atStop(v)) continue;
+    for (const end of [v.a, v.b]){
+      const p = Wd.WP[end];
+      if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
+      const col = v.mode==="metro" ? "#4fd1c5" : v.mode==="auto" ? "#f3c878" : "#6ee7a8";
+      cx.fillStyle = col; cx.globalAlpha = .9;
+      cx.beginPath(); cx.roundRect(p.x-26, p.y-50, 52, 22, 5); cx.fill();
+      cx.globalAlpha = 1;
+      cx.fillStyle = "#0b1020"; cx.font="700 10px ui-sans-serif,system-ui"; cx.textAlign="center";
+      cx.fillText({metro:"TRAIN",auto:"AUTO",bus:"BUS"}[v.mode]||"BUS", p.x, p.y-35);
+    }
+  }
+
+  // landmark signs
+  for (const id in Wd.WP){
+    const p = Wd.WP[id];
+    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    const seen = S.found.has(id);
+    cx.font = (id===GOAL?"700 ":"600 ")+"13px ui-sans-serif,system-ui";
+    cx.textAlign = "center";
+    cx.fillStyle = id===GOAL ? "#f3a847" : seen ? "rgba(200,212,238,.9)" : "rgba(160,175,210,.55)";
+    cx.fillText(seen||S.known.has(id) ? NODES[id].name : "?", p.x, p.y - Wd.PLAZA_R + 16);
+  }
+
+  // crowd
+  for (const c of S.crowd){
+    if (c.x<L||c.x>R||c.y<T||c.y>B) continue;
+    figure(cx, c.x, c.y, c.phase, true, `rgba(${90+c.tone*50|0},${100+c.tone*40|0},${140+c.tone*40|0},.75)`, .92);
+  }
+
+  // people you can talk to
+  const near = nearestPerson();
+  for (const p of S.people){
+    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    p.phase += .02;
+    const spoke = S.spoken.has(p.id);
+    if (near === p){
+      cx.strokeStyle="rgba(243,168,71,.75)"; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(p.x,p.y,30,0,7); cx.stroke();
+    }
+    figure(cx, p.x, p.y, p.phase, false, spoke ? "#6b7a9c" : "#f3a847", 1.06);
+    cx.font="600 11px ui-sans-serif,system-ui"; cx.textAlign="center";
+    cx.fillStyle = near===p ? "#fff" : "rgba(190,202,230,.62)";
+    cx.fillText(p.name, p.x, p.y-30);
+  }
+
+  figure(cx, S.px, S.py, S.walkPhase, S.moving, "#e8ecf7", 1.1, S.face);
+  cx.restore();
+
+  // darkness: you see as far as you are brave
+  const vis = 150 + S.conf * 2.1;
+  const g = cx.createRadialGradient(S.px-cam.x, S.py-cam.y, vis*.42, S.px-cam.x, S.py-cam.y, vis);
+  g.addColorStop(0, "rgba(7,10,18,0)");
+  g.addColorStop(.72, "rgba(7,10,18,.70)");
+  g.addColorStop(1, "rgba(7,10,18,.955)");
+  cx.fillStyle = g; cx.fillRect(0,0,w,h);
+
+  drawMini();
+}
+
+function drawMini(){
+  const r = mcv.getBoundingClientRect(), w = r.width, h = r.height;
+  mx.clearRect(0,0,w,h);
+  const s = Math.min(w/Wd.W, h/Wd.H)*.94;
+  const ox = (w-Wd.W*s)/2, oy = (h-Wd.H*s)/2;
+  const X = x => x*s+ox, Y = y => y*s+oy;
+
+  // only the streets you have actually walked
+  mx.fillStyle = "rgba(79,209,197,.26)";
+  for (let gy=0; gy<Wd.GH; gy+=2) for (let gx=0; gx<Wd.GW; gx+=2)
+    if (S.explored[gy*Wd.GW+gx]) mx.fillRect(X(gx*Wd.CELL), Y(gy*Wd.CELL), 2.0, 2.0);
+
+  for (const id in Wd.WP){
+    const found = S.found.has(id), known = S.known.has(id);
+    if (!found && !known) continue;
+    const j = found ? {x:0,y:0} : jitterFor(id);
+    const p = Wd.WP[id];
+    const px = X(p.x + j.x), py = Y(p.y + j.y);
+    if (!found){
+      mx.strokeStyle = "rgba(243,168,71,.5)"; mx.setLineDash([2,3]); mx.lineWidth=1;
+      mx.beginPath(); mx.arc(px,py,9,0,7); mx.stroke(); mx.setLineDash([]);
+      mx.fillStyle = "rgba(243,168,71,.55)";
+    } else mx.fillStyle = id===GOAL ? "#f3a847" : "#4fd1c5";
+    mx.beginPath(); mx.arc(px,py,id===GOAL?4:2.8,0,7); mx.fill();
+  }
+  mx.fillStyle = "#fff";
+  mx.beginPath(); mx.arc(X(S.px), Y(S.py), 3.2, 0, 7); mx.fill();
+}
+
+/* ===================== HUD ===================== */
+function hud(){
+  $("clock").textContent = clock(S.min);
+  const left = LAST_BUS - S.min;
+  $("clock").style.color = left<=20 ? "var(--rose)" : left<=40 ? "var(--amber)" : "";
+  $("confbar").style.width = S.conf + "%";
+  $("confbar").style.background = S.conf<30 ? "var(--rose)" : S.conf<60 ? "var(--amber)" : "var(--teal)";
+  $("objsub").textContent = S.found.has(GOAL) ? "You can see it."
+    : S.known.has(GOAL) ? "Somebody pointed you that way. Go and find it."
+    : "You have no idea where that is.";
+
+  const p = nearestPerson();
+  const ride = p ? null : vehicleHere();
+  const el = $("prompt");
+  if (p){ el.className="on"; el.innerHTML = `<kbd>E</kbd>talk to ${p.name}`; }
+  else if (ride){ el.className="on"; el.innerHTML = `<kbd>E</kbd>get on`; }
+  else el.className = "";
+}
+
+/* ===================== endings ===================== */
+const COPY = {
+  win:{ kick:()=>`Arrived · ${clock(S.min)} · ${LAST_BUS-S.min} min to spare`,
+    title:"You made it.",
+    body:`Your cousin is on the step of the depot, phone in hand, scanning faces. You are late, and you are fine, and the city behind you has stopped being frightening. It is just a place now. You know some people in it.`,
+    msg:"A city isn't roads and buildings. It's the people who help you reach where you're going.",
+    head:"This is how you got here" },
+  nerve:{ kick:()=>`You stopped asking · ${clock(S.min)}`,
+    title:"You sat down on your bag.",
+    body:`You stop looking up at people. The city keeps moving around you — full of people who would have helped, if you had asked one more of them.`,
+    msg:"The hardest part was never the map. It was opening your mouth.",
+    head:"How far they had already carried you" },
+  time:{ kick:()=>`Last bus gone · ${clock(S.min)}`,
+    title:"7:40 came and went.",
+    body:`Somewhere across the city the last bus pulls out of Nehru Nagar depot without you. You'll get there tomorrow. Tonight you learned the shape of a place by asking.`,
+    msg:"Guessing costs more than asking. It always did.",
+    head:"Who got you as far as you got" }
 };
 
 function finish(won, why){
+  if (S.over) return;
   S.over = true;
-  $("end").classList.remove("hide");
-  $("end").scrollTop = 0;
+  closeTalk(); $("board").classList.remove("on");
+  $("end").classList.remove("hide"); $("end").scrollTop = 0;
+  won ? sound.chime() : sound.sad();
   const c = COPY[won ? "win" : why === "nerve" ? "nerve" : "time"];
-
   $("endkick").textContent = c.kick();
   $("endtitle").textContent = c.title;
 
-  const kind = S.chain.filter((x) => x.warmth >= 2).length;
-  const hurried = S.chain.filter((x) => x.warmth === 1).length;
-
-  // the line of people
+  const kind = S.chain.filter(x=>x.warmth>=2).length;
+  const hurried = S.chain.filter(x=>x.warmth===1).length;
   const line = S.chain.length
-    ? `<div class="chain">${S.chain
-        .map((x, i) => `
-          <div class="link w${x.warmth}" style="animation-delay:${320 + i * 420}ms">
-            <div class="dot"></div>
-            <div class="linkbody">
-              <div class="lname">${x.name}<span class="lwhere">${x.at} · ${x.clock}</span></div>
-              <div class="lline serif">“${x.line}”</div>
-              ${x.gave.length ? `<div class="lgave">gave you ${x.gave.join(" · ")}</div>` : ""}
-            </div>
-          </div>`)
-        .join("")}
-       <div class="link end" style="animation-delay:${320 + S.chain.length * 420}ms">
-         <div class="dot"></div>
-         <div class="linkbody"><div class="lname" style="color:var(--amber)">${
-           won ? "You arrived." : "This is as far as you got."
-         }</div></div>
+    ? `<div class="chain">${S.chain.map((x,i)=>`
+        <div class="link w${x.warmth}" style="animation-delay:${320+i*420}ms">
+          <div class="dot"></div>
+          <div>
+            <div class="lname">${x.name}<span class="lwhere">${x.at} · ${x.clock}</span></div>
+            <div class="lline serif">“${x.line}”</div>
+            ${x.gave.length?`<div class="lgave">gave you ${x.gave.join(" · ")}</div>`:""}
+          </div>
+        </div>`).join("")}
+       <div class="link end" style="animation-delay:${320+S.chain.length*420}ms">
+         <div class="dot"></div><div><div class="lname" style="color:var(--amber)">${
+           won?"You arrived.":"This is as far as you got."}</div></div>
        </div></div>`
-    : `<p style="color:var(--dim);font-style:italic">You never let anyone help you.
-       You got this far alone, and it was lonelier than it had to be.</p>`;
-
+    : `<p style="color:var(--dim);font-style:italic">You never let anyone help you. You got this far alone, and it was lonelier than it had to be.</p>`;
   const tally = S.chain.length
-    ? `<p class="tally">${S.asked} ${S.asked === 1 ? "time" : "times"} you opened your mouth ·
-       <b>${kind}</b> ${kind === 1 ? "person" : "people"} stopped for you${
-        hurried ? ` · ${hurried} answered on the way past` : ""
-      }${S.rebuffs ? ` · ${S.rebuffs} had no time` : ""}</p>`
+    ? `<p class="tally">${S.asked} ${S.asked===1?"time":"times"} you opened your mouth ·
+       <b>${kind}</b> ${kind===1?"person":"people"} stopped for you${hurried?` · ${hurried} answered on the way past`:""}${S.rebuffs?` · ${S.rebuffs} had no time`:""}</p>`
     : "";
-
-  $("endbody").innerHTML = `
-    <p>${c.body}</p>
-    <div class="msg serif">${c.msg}</div>
-    <h3 class="chainhead">${c.head}</h3>
-    ${tally}
-    ${line}`;
+  $("endbody").innerHTML = `<p>${c.body}</p><div class="msg serif">${c.msg}</div>
+    <h3 class="chainhead">${c.head}</h3>${tally}${line}`;
 }
 
 /* ===================== boot ===================== */
 function begin(){
   S = fresh();
-  $("log").innerHTML = "";
-  log("You step off onto the platform. The noise is enormous.");
-  $("title").classList.add("hide");
-  $("end").classList.add("hide");
-  closeTalk();
-  fit(); paint();
+  S.vehicles = initVehicles();
+  cam.x = S.px - innerWidth/2; cam.y = S.py - innerHeight/2;
+  $("title").classList.add("hide"); $("end").classList.add("hide");
+  closeTalk(); $("board").classList.remove("on");
+  sound.on();
+  fit();
+  toast("You step off onto the platform. The noise is enormous.");
+  setTimeout(()=>toast("Walk with W A S D. Press E when you're close to someone."), 2600);
 }
 
 $("start").onclick = begin;
 $("again").onclick = begin;
 $("send").onclick = send;
 $("leave").onclick = closeTalk;
-$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTalk(); });
-addEventListener("resize", fit);
+$("bcancel").onclick = ()=>$("board").classList.remove("on");
+$("q").addEventListener("keydown", e => { e.stopPropagation(); if (e.key==="Enter") send(); });
+$("q").addEventListener("keyup", e => e.stopPropagation());
 
+S = fresh(); S.vehicles = initVehicles();
 fit();
-requestAnimationFrame(draw);
+function frame(t){
+  const dt = Math.min(.05, (t-last)/1000 || 0); last = t;
+  if (!$("title").classList.contains("hide")) { requestAnimationFrame(frame); return; }
+  step(dt); draw(); hud();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
