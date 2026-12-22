@@ -94,14 +94,17 @@ async function callAnthropic(key, system, user) {
   return (j.content || []).map((c) => c.text || "").join("");
 }
 
+/* Works with any OpenAI-compatible endpoint - OpenRouter, Groq, Together,
+   DeepSeek, a company gateway - by setting OPENAI_BASE_URL and MODEL. */
 async function callOpenAI(key, system, user) {
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
+  const base = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
+  const r = await fetch(`${base}/chat/completions`, {
     method: "POST",
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
       model: process.env.MODEL || "gpt-4o-mini",
       max_tokens: 400,
-      response_format: { type: "json_object" },
+      ...(process.env.NO_JSON_MODE ? {} : { response_format: { type: "json_object" } }),
       messages: [
         { role: "system", content: system },
         { role: "user", content: user }
@@ -135,6 +138,7 @@ async function callGemini(key, system, user) {
 function pickProvider() {
   if (process.env.ANTHROPIC_API_KEY) return ["anthropic", process.env.ANTHROPIC_API_KEY];
   if (process.env.OPENAI_API_KEY) return ["openai", process.env.OPENAI_API_KEY];
+  if (process.env.LLM_API_KEY) return ["openai", process.env.LLM_API_KEY];   // any OpenAI-compatible gateway
   const g = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (g) return ["gemini", g];
   return [null, null];
