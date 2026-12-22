@@ -117,6 +117,7 @@
   }
   .screen.hide{display:none}
   .inner{max-width:640px}
+  #end .inner{max-width:700px}
   .inner h1{font-size:40px;margin:0 0 6px;line-height:1.1}
   .inner h2{font-size:28px;margin:0 0 14px}
   .kick{color:var(--amber);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:14px}
@@ -124,6 +125,36 @@
   .inner ul{color:#c3cde4;font-size:15px;line-height:1.75;padding-left:19px}
   .inner li{margin-bottom:5px}
   .msg{border-left:3px solid var(--amber);padding:12px 18px;margin:22px 0;font-size:17px;line-height:1.6}
+
+  /* ---- the line of people: your route, drawn as a transit line ---- */
+  .chainhead{margin:34px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .tally{font-size:13px;color:var(--dim);margin:0 0 22px}
+  .tally b{color:var(--teal)}
+  .chain{position:relative;padding-left:4px}
+  .link{
+    position:relative;display:flex;gap:16px;padding-bottom:26px;
+    opacity:0;animation:rise .55s cubic-bezier(.2,.8,.3,1) forwards;
+  }
+  .link::before{
+    content:"";position:absolute;left:6px;top:14px;bottom:-4px;width:2px;
+    background:linear-gradient(var(--teal),var(--teal));opacity:.3;
+  }
+  .link:last-child::before{display:none}
+  .dot{
+    flex-shrink:0;width:14px;height:14px;border-radius:50%;margin-top:4px;
+    background:var(--bg);border:2px solid var(--teal);z-index:1;
+  }
+  .link.w3 .dot{background:var(--rose);border-color:var(--rose);box-shadow:0 0 0 5px rgba(242,114,111,.16)}
+  .link.w2 .dot{background:var(--teal);border-color:var(--teal)}
+  .link.w1 .dot{background:transparent;border-color:var(--dim)}
+  .link.w0 .dot{background:transparent;border-color:#3a4566}
+  .link.end .dot{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 5px rgba(243,168,71,.16)}
+  .linkbody{padding-top:1px}
+  .lname{font-weight:600;font-size:15px;color:var(--ink)}
+  .lwhere{font-weight:400;font-size:11.5px;color:var(--dim);margin-left:10px;letter-spacing:.03em}
+  .lline{margin-top:5px;font-size:16px;line-height:1.6;color:#c9d4ea}
+  .lgave{margin-top:7px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal);opacity:.85}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
   @media (max-width:900px){
     main{grid-template-columns:1fr} aside{display:none}
     header{gap:14px;flex-wrap:wrap} .goal{max-width:none}
@@ -236,6 +267,9 @@ function fresh(){
     visited: new Set([START]),
     spoken: new Set(),
     helpers: [],          // {name, line}
+    chain: [],            // the spine of the ending: who handed you what, in order
+    rebuffs: 0,           // people who had no time for you
+    asked: 0,             // times you opened your mouth
     revealedAt: {},       // nodeId -> ms, for the glow
     over: false
   };
@@ -494,10 +528,18 @@ async function send(){
   const got = reveal(data.reveal || [], true);
   if (got.length) log(`${cur.name} tells you about ${got.join(", ")}.`, "good");
 
+  S.asked++;
+  // The chain is the ending. Every link is a person and the piece of city they gave you.
+  if (got.length || data.warmth >= 2){
+    S.chain.push({
+      name: cur.name, look: cur.look, line: data.speech,
+      warmth: data.warmth ?? 2, gave: got, at: NODES[S.at].name, clock: clock(S.min)
+    });
+  }
   if (data.warmth >= 2 && !S.helpers.some((h) => h.name === cur.name)){
     S.helpers.push({ name: cur.name, line: data.speech });
   }
-  if (data.warmth === 0) log(`${cur.name} brushes you off. You feel small.`, "bad");
+  if (data.warmth === 0){ S.rebuffs++; log(`${cur.name} brushes you off. You feel small.`, "bad"); }
   if (data.warmth === 3) log(`${cur.name} goes out of their way for you.`, "good");
 
   busy = false; $("send").disabled = false; $("q").focus();
@@ -506,41 +548,87 @@ async function send(){
   if (S.over) closeTalk();
 }
 
-/* ===================== endings ===================== */
+/* ===================== endings =====================
+   The whole game exists for this screen. You do not get a score.
+   You get your route back, redrawn as a transit line on which every
+   stop is a person — in the order they helped you, in their own words.
+----------------------------------------------------------------- */
+
+const COPY = {
+  win: {
+    kick: () => `Arrived · ${clock(S.min)} · ${LAST_BUS - S.min} min to spare`,
+    title: "You made it.",
+    body: `Your cousin is on the step of the depot, phone in hand, scanning faces.
+           You are late, and you are fine, and the city behind you has stopped being frightening.
+           It is just a place now. You know some people in it.`,
+    msg: "A city isn't roads and buildings. It's the people who help you reach where you're going.",
+    head: "This is how you got here"
+  },
+  nerve: {
+    kick: () => `You stopped asking · ${clock(S.min)}`,
+    title: "You sat down on your bag.",
+    body: `You stop looking up at people. The city keeps moving around you — full of
+           people who would have helped, if you had asked one more of them.`,
+    msg: "The hardest part was never the map. It was opening your mouth.",
+    head: "How far they had already carried you"
+  },
+  time: {
+    kick: () => `Last bus gone · ${clock(S.min)}`,
+    title: "7:40 came and went.",
+    body: `Somewhere across the city the last bus pulls out of Nehru Nagar depot without you.
+           You'll get there tomorrow. Tonight you learned the shape of a place by asking.`,
+    msg: "Guessing costs more than asking. It always did.",
+    head: "Who got you as far as you got"
+  }
+};
+
 function finish(won, why){
   S.over = true;
   $("end").classList.remove("hide");
-  const names = S.helpers.map((h) => h.name);
-  const list = names.length
-    ? `<ul>${S.helpers.map((h) => `<li><b>${h.name}</b> — “${h.line}”</li>`).join("")}</ul>`
-    : `<p style="color:var(--dim);font-style:italic">You got there without letting anyone help you. It was lonelier than it had to be.</p>`;
+  $("end").scrollTop = 0;
+  const c = COPY[won ? "win" : why === "nerve" ? "nerve" : "time"];
 
-  if (won){
-    $("endkick").textContent = `Arrived · ${clock(S.min)} · ${LAST_BUS - S.min} minutes to spare`;
-    $("endtitle").textContent = "You made it.";
-    $("endbody").innerHTML = `
-      <p>Your cousin is on the step of the depot, phone in hand, scanning faces.
-      You are late, and you are fine, and the city behind you is suddenly just a place.</p>
-      <div class="msg serif">A city isn't roads and buildings. It's the people who help you reach where you're going.</div>
-      <p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">${names.length} ${names.length === 1 ? "person" : "people"} got you here</p>
-      ${list}`;
-  } else if (why === "nerve"){
-    $("endkick").textContent = `Gave up · ${clock(S.min)}`;
-    $("endtitle").textContent = "You stopped asking.";
-    $("endbody").innerHTML = `
-      <p>You sit down on your bag and stop looking up at people. The city keeps moving
-      around you, full of people who would have helped, if you had asked one more.</p>
-      <div class="msg serif">The hardest part was never the map. It was opening your mouth.</div>
-      ${names.length ? `<p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">Who did try to help</p>${list}` : ""}`;
-  } else {
-    $("endkick").textContent = `Last bus gone · ${clock(S.min)}`;
-    $("endtitle").textContent = "7:40 came and went.";
-    $("endbody").innerHTML = `
-      <p>Somewhere across the city, the last bus pulls out of Nehru Nagar depot.
-      You will get there tomorrow. Tonight you learned the shape of a place by asking.</p>
-      <div class="msg serif">Guessing costs more than asking. It always did.</div>
-      ${names.length ? `<p style="color:var(--dim);font-size:13px;letter-spacing:.06em;text-transform:uppercase">Who helped along the way</p>${list}` : ""}`;
-  }
+  $("endkick").textContent = c.kick();
+  $("endtitle").textContent = c.title;
+
+  const kind = S.chain.filter((x) => x.warmth >= 2).length;
+  const hurried = S.chain.filter((x) => x.warmth === 1).length;
+
+  // the line of people
+  const line = S.chain.length
+    ? `<div class="chain">${S.chain
+        .map((x, i) => `
+          <div class="link w${x.warmth}" style="animation-delay:${320 + i * 420}ms">
+            <div class="dot"></div>
+            <div class="linkbody">
+              <div class="lname">${x.name}<span class="lwhere">${x.at} · ${x.clock}</span></div>
+              <div class="lline serif">“${x.line}”</div>
+              ${x.gave.length ? `<div class="lgave">gave you ${x.gave.join(" · ")}</div>` : ""}
+            </div>
+          </div>`)
+        .join("")}
+       <div class="link end" style="animation-delay:${320 + S.chain.length * 420}ms">
+         <div class="dot"></div>
+         <div class="linkbody"><div class="lname" style="color:var(--amber)">${
+           won ? "You arrived." : "This is as far as you got."
+         }</div></div>
+       </div></div>`
+    : `<p style="color:var(--dim);font-style:italic">You never let anyone help you.
+       You got this far alone, and it was lonelier than it had to be.</p>`;
+
+  const tally = S.chain.length
+    ? `<p class="tally">${S.asked} ${S.asked === 1 ? "time" : "times"} you opened your mouth ·
+       <b>${kind}</b> ${kind === 1 ? "person" : "people"} stopped for you${
+        hurried ? ` · ${hurried} answered on the way past` : ""
+      }${S.rebuffs ? ` · ${S.rebuffs} had no time` : ""}</p>`
+    : "";
+
+  $("endbody").innerHTML = `
+    <p>${c.body}</p>
+    <div class="msg serif">${c.msg}</div>
+    <h3 class="chainhead">${c.head}</h3>
+    ${tally}
+    ${line}`;
 }
 
 /* ===================== boot ===================== */
