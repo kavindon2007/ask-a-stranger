@@ -402,7 +402,7 @@ function fresh(){
     chain: [], helpers: [], rebuffs: 0, asked: 0, useful: 0, kind: 0,
     explored: new Uint8Array(Wd.GW*Wd.GH),
     people: spawnPeople(), crowd: ambient(), vehicles: initVehicles(),
-    at: START, over: false, arriving: 0, stepT: 0, lostT: 0, jitter: {}
+    at: START, over: false, arriving: 0, stepT: 0, lostT: 0, jitter: {}, pulse: 0
   };
 }
 function jitterFor(id){
@@ -534,7 +534,12 @@ async function send(){
   }
   if (got.length){
     S.useful++; S.spirit = clamp(S.spirit+10,0,100);
+    S.pulse = 1;                       // the darkness visibly lets go
     sound.chime();
+    if (S.useful === 1){               // the first one is the whole idea of the game
+      setTimeout(()=>sound.blip(1046,.5,"sine",.07), 180);
+      setTimeout(()=>toast("That is how this city works. Every place on your map came out of someone's mouth."), 1500);
+    }
     toast(`${cur.name} tells you roughly where to find ${got.join(" and ")}. Go and look.`);
   }
   if (w>=2){ S.kind++; S.spirit = clamp(S.spirit+9,0,100); S.fearSpike = Math.max(0,S.fearSpike-6); }
@@ -668,6 +673,7 @@ function step(dt){
     c.phase += dt*7;
   }
 
+  S.pulse = Math.max(0, S.pulse - dt*.75);
   emotions(dt);
   if (S.spirit<=0) return finish(false,"nerve");
   if (S.min>=LAST_BUS) return finish(false,"time");
@@ -771,11 +777,39 @@ function draw(){
     cx.fillStyle = near===p?"#fff":"rgba(190,202,230,.62)";
     cx.fillText(p.name,p.x,p.y-30);
   }
+  // Until the player has spoken to anyone, point them at a person. Everything
+  // the game is about is on the other side of that first conversation.
+  if (S.asked===0 && !$("talk").classList.contains("on")){
+    let t=null, td=1e9;
+    for (const p of S.people){ const d=Math.hypot(p.x-S.px,p.y-S.py); if(d<td){td=d;t=p;} }
+    if (t){
+      const pu=(Math.sin(performance.now()/300)+1)/2;
+      if (td<=78){
+        cx.fillStyle=`rgba(243,168,71,${.75+pu*.25})`;
+        cx.font="700 15px ui-sans-serif,system-ui"; cx.textAlign="center";
+        cx.fillText("▼ press E", t.x, t.y-46-pu*4);
+      } else {
+        const a=Math.atan2(t.y-S.py,t.x-S.px);
+        const r=58+pu*7;
+        cx.strokeStyle=`rgba(243,168,71,${.5+pu*.3})`; cx.lineWidth=2.4; cx.setLineDash([5,7]);
+        cx.beginPath(); cx.moveTo(S.px+Math.cos(a)*26,S.py+Math.sin(a)*26);
+        cx.lineTo(S.px+Math.cos(a)*r,S.py+Math.sin(a)*r); cx.stroke(); cx.setLineDash([]);
+        cx.save(); cx.translate(S.px+Math.cos(a)*(r+9),S.py+Math.sin(a)*(r+9)); cx.rotate(a);
+        cx.fillStyle=`rgba(243,168,71,${.6+pu*.3})`;
+        cx.beginPath(); cx.moveTo(8,0); cx.lineTo(-5,5); cx.lineTo(-5,-5); cx.closePath(); cx.fill();
+        cx.restore();
+        cx.fillStyle=`rgba(243,168,71,${.55+pu*.25})`;
+        cx.font="600 12px ui-sans-serif,system-ui"; cx.textAlign="center";
+        cx.fillText("somebody is this way", S.px+Math.cos(a)*(r+34), S.py+Math.sin(a)*(r+34)+4);
+      }
+    }
+  }
+
   figure(cx,S.px,S.py,S.walkPhase,S.moving,"#e8ecf7",1.1,S.face);
   cx.restore();
 
   // you see as far as the fear lets you, and as far as you have earned
-  const vis = 140 + (100-S.fear)*.95 + S.conf*.95;
+  const vis = 140 + (100-S.fear)*.95 + S.conf*.95 + S.pulse*150;
   const g = cx.createRadialGradient(S.px-cam.x,S.py-cam.y,vis*.42,S.px-cam.x,S.py-cam.y,vis);
   g.addColorStop(0,"rgba(7,10,18,0)");
   g.addColorStop(.72,"rgba(7,10,18,.70)");
@@ -877,7 +911,7 @@ function runIntro(){
     introT = setTimeout(()=>{
       el.classList.remove("on");
       introT = setTimeout(()=>{ i++; nextLine(); }, 900);
-    }, 2500);
+    }, 2100);
   };
   nextLine();
 }
