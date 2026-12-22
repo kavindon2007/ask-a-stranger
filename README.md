@@ -80,7 +80,7 @@ Set **one** of these as an environment variable — the backend detects which yo
 
 | Variable | Default model | Notes |
 |---|---|---|
-| `GEMINI_API_KEY` | `gemini-2.0-flash` | Free tier, no card required |
+| `GEMINI_API_KEY` | `gemini-flash-lite-latest` | Free tier, no card required |
 | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` | |
 | `OPENAI_API_KEY` | `gpt-4o-mini` | |
 

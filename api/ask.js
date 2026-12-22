@@ -117,7 +117,7 @@ async function callOpenAI(key, system, user) {
 }
 
 async function callGemini(key, system, user) {
-  const model = process.env.MODEL || "gemini-2.0-flash";
+  const model = process.env.MODEL || "gemini-flash-lite-latest";
   const r = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
     {
