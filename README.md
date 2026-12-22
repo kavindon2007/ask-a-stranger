@@ -1,6 +1,8 @@
-# Ask a Stranger
+# NOT SO ALONE
 
-**Your first journey alone, across a city you do not know.**
+**Lost in a city. Found through kindness.**
+
+Your first journey alone, across a city you do not know.
 
 Built from a blank repo for [LARPATHON](https://larpathon1.devpost.com/) — December 22, 2026.
 
@@ -32,7 +34,7 @@ that lights up the map is a person.
 | **The dark map** | Being somewhere you cannot read. You can see roads leading away but have no idea where they go. | Every place you learn about comes out of a stranger's mouth. There is no other source. |
 | **Asking in your own words** | Nobody hands you a menu of polite phrases. You have to open your mouth. | Type anything at anyone. They answer as themselves, and *how* you ask changes what you get back. |
 | **Partial knowledge** | Real people know their own corner of a city and nothing else. | The tea stall owner has never taken the metro. The metro guard doesn't know a single bus. You have to piece the route together across several people. |
-| **The Courage bar** | Being brushed off when you're already frightened is what makes people stop asking. | A curt answer drains it. Genuine kindness refills it. Hit zero and you sit down on your bag and stop looking up — that is a real way to lose. |
+| **Confidence & Fear** | Starting out you are frightened and sure of nothing; by the end you can cross a strange city on your own. | Two meters, and they are not opposites. Confidence only ever climbs, and only for real progress. Fear falls as people help you — but spikes when you are snapped at or lost in the dark. **Fear is your eyesight**: frightened you see 151px of the city, arriving you see 330px. Nobody tells you you're braver; the darkness just pulls back. |
 | **Guessing costs more** | The instinct when lost is to pick a road and walk, rather than face a person. | An unmarked road takes **60% longer** and costs nerve. Asking costs two minutes. The game is built so that asking is always the better move. |
 | **The ending** | You forget the map. You remember the people. | You don't get a score. You get a list of everyone who helped you, quoting what they actually said to you. |
 
@@ -91,7 +93,11 @@ Vanilla JavaScript, HTML canvas, and one serverless function. No framework, no b
 no engine — the whole thing is three files.
 
 ```
-index.html   the game: map rendering, state, UI
+index.html   title, intro, the game, the ending
+world.js     the city as ground you walk on: streets, buildings, collision
 city.js      the city graph and the seventeen people in it
 api/ask.js   the only place an API key exists
 ```
+
+Drop a `logo.png` at the root and the title screen uses it; without one it falls
+back to the wordmark.

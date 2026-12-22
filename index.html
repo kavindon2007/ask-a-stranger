@@ -3,59 +3,57 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ask a Stranger — your first journey alone</title>
-<meta name="description" content="Walk a city you don't know. The map is dark and nobody hands you directions — you have to stop someone and ask." />
+<title>NOT SO ALONE — Lost in a city. Found through kindness.</title>
+<meta name="description" content="Your first journey alone, across a city you do not know. The map is dark and nobody hands you directions — you have to stop someone and ask." />
 <style>
   :root{
     --bg:#070a12; --panel:#111728; --panel2:#161d33; --line:#243054;
     --ink:#e8ecf7; --dim:#8b96b5;
-    --amber:#f3a847; --teal:#4fd1c5; --rose:#f2726f; --green:#6ee7a8;
+    --amber:#f3a847; --teal:#4fd1c5; --rose:#f2726f; --violet:#9b8cd8;
   }
   *{box-sizing:border-box}
   html,body{height:100%;overflow:hidden}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
+  body{margin:0;background:var(--bg);color:var(--ink);
     font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-    -webkit-font-smoothing:antialiased;
-  }
+    -webkit-font-smoothing:antialiased}
   button{font:inherit;color:inherit;cursor:pointer}
   .serif{font-family:Georgia,"Iowan Old Style","Times New Roman",serif}
   canvas{display:block;width:100%;height:100%}
-
   #stage{position:fixed;inset:0}
 
   /* ---------------- HUD ---------------- */
   #hud{position:fixed;top:0;left:0;right:0;padding:14px 18px;pointer-events:none;
-       display:flex;gap:26px;align-items:flex-start;
-       background:linear-gradient(rgba(7,10,18,.9),rgba(7,10,18,0))}
-  .stat b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:3px}
+       display:flex;gap:24px;align-items:flex-start;opacity:0;transition:opacity .9s;
+       background:linear-gradient(rgba(7,10,18,.88),rgba(7,10,18,0))}
+  #hud.on{opacity:1}
+  .stat b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:4px}
   .stat span{font-variant-numeric:tabular-nums;font-size:19px;font-weight:600}
-  .bar{height:7px;width:136px;border-radius:99px;background:#1b2240;overflow:hidden}
-  .bar i{display:block;height:100%;width:100%;background:var(--teal);transition:width .4s,background .4s}
+  .meter{width:128px}
+  .bar{height:6px;border-radius:99px;background:#1b2240;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;transition:width .7s cubic-bezier(.3,.9,.4,1)}
+  #confbar{background:var(--teal)} #fearbar{background:var(--violet)}
+  .pct{float:right;font-size:10px;color:var(--dim);font-variant-numeric:tabular-nums}
   #obj{margin-left:auto;text-align:right}
   #obj b{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:3px}
   #obj span{color:var(--amber);font-weight:600;font-size:15px}
   #obj small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
 
-  /* ---------------- minimap ---------------- */
-  #mini{position:fixed;right:16px;bottom:16px;width:218px;height:150px;
-        border:1px solid var(--line);border-radius:10px;background:rgba(10,14,26,.84);
-        overflow:hidden;pointer-events:none}
-  #mini canvas{width:100%;height:100%}
-  #minilabel{position:fixed;right:16px;bottom:170px;font-size:10px;letter-spacing:.1em;
-             text-transform:uppercase;color:var(--dim);pointer-events:none}
+  #mini{position:fixed;right:16px;bottom:16px;width:214px;height:148px;border:1px solid var(--line);
+        border-radius:10px;background:rgba(10,14,26,.84);overflow:hidden;pointer-events:none;opacity:0;transition:opacity .9s}
+  #mini.on{opacity:1}
+  #sound{position:fixed;left:16px;bottom:16px;z-index:20;background:rgba(13,18,38,.9);
+         border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-size:12px;color:var(--dim);display:none}
+  #sound.on{display:block} #sound:hover{color:var(--ink);border-color:var(--amber)}
 
-  /* ---------------- toast / prompt ---------------- */
-  #prompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);
-          background:rgba(13,18,38,.94);border:1px solid var(--line);border-radius:10px;
-          padding:9px 16px;font-size:14px;display:none;pointer-events:none;white-space:nowrap}
+  #prompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(13,18,38,.94);
+          border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-size:14px;display:none;pointer-events:none;white-space:nowrap}
   #prompt.on{display:block}
-  #prompt kbd{background:var(--amber);color:#1a1200;border-radius:5px;padding:1px 7px;
-              font:700 12px ui-sans-serif,system-ui;margin-right:7px}
-  #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);
-         display:flex;flex-direction:column;gap:7px;align-items:center;pointer-events:none}
+  #prompt kbd,.keys kbd{background:var(--amber);color:#1a1200;border-radius:5px;padding:1px 7px;
+          font:700 12px ui-sans-serif,system-ui;margin-right:7px}
+  #toast{position:fixed;left:50%;top:86px;transform:translateX(-50%);display:flex;flex-direction:column;
+         gap:7px;align-items:center;pointer-events:none;z-index:10}
   .t{background:rgba(13,18,38,.94);border:1px solid var(--line);border-left:3px solid var(--teal);
-     border-radius:9px;padding:9px 16px;font-size:13.5px;animation:tin .4s both;max-width:440px}
+     border-radius:9px;padding:9px 16px;font-size:13.5px;animation:tin .4s both;max-width:460px;text-align:center}
   .t.bad{border-left-color:var(--rose)} .t.warm{border-left-color:var(--amber)}
   @keyframes tin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
 
@@ -66,59 +64,70 @@
   .card{width:min(660px,100%);background:var(--panel);border:1px solid var(--line);
         border-radius:16px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.65)}
   .who b{font-size:18px} .who small{display:block;color:var(--dim);margin-top:2px;font-size:13px}
-  .speech{margin:16px 0;padding:15px 17px;background:#0d1226;border-radius:12px;
-          border-left:3px solid var(--amber);font-size:16.5px;line-height:1.62;min-height:58px}
+  .speech{margin:16px 0;padding:15px 17px;background:#0d1226;border-radius:12px;border-left:3px solid var(--amber);
+          font-size:16.5px;line-height:1.62;min-height:58px}
   .speech.think{color:var(--dim);font-style:italic;border-left-color:var(--line)}
   .row{display:flex;gap:9px}
-  #q{flex:1;background:#0d1226;border:1px solid var(--line);border-radius:10px;
-     padding:12px 14px;color:var(--ink);font:inherit;outline:none}
+  #q{flex:1;background:#0d1226;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink);font:inherit;outline:none}
   #q:focus{border-color:var(--amber)}
-  .btn{background:var(--amber);border:none;color:#1a1200;font-weight:700;border-radius:10px;
-       padding:12px 19px;white-space:nowrap}
+  .btn{background:var(--amber);border:none;color:#1a1200;font-weight:700;border-radius:10px;padding:12px 19px;white-space:nowrap}
   .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
   .btn:disabled{opacity:.45;cursor:default}
   .hint{margin-top:10px;font-size:12px;color:var(--dim)}
   .tag{float:right;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
        border:1px solid var(--line);border-radius:5px;padding:2px 6px}
 
-  /* ---------------- boarding ---------------- */
-  #board{position:fixed;inset:0;background:rgba(5,8,16,.84);display:none;align-items:center;
-         justify-content:center;z-index:30;padding:30px}
+  #board{position:fixed;inset:0;background:rgba(5,8,16,.84);display:none;align-items:center;justify-content:center;z-index:30;padding:30px}
   #board.on{display:flex}
-  .bcard{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);
-         border-radius:16px;padding:22px}
-  .bcard h3{margin:0 0 4px;font-size:18px}
-  .bcard p{margin:0 0 16px;color:var(--dim);font-size:13.5px}
+  .bcard{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .bcard h3{margin:0 0 4px;font-size:18px} .bcard p{margin:0 0 16px;color:var(--dim);font-size:13.5px}
   .dest{display:block;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);
         border-radius:10px;padding:12px 15px;margin-bottom:8px;transition:.15s}
   .dest:hover{border-color:var(--amber);transform:translateX(3px)}
   .dest b{display:block;font-size:14.5px} .dest small{color:var(--dim);font-size:11.5px}
 
   /* ---------------- screens ---------------- */
-  .screen{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;
-          justify-content:center;padding:30px;z-index:50;overflow-y:auto}
+  .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+          padding:30px;z-index:50;overflow-y:auto}
   .screen.hide{display:none}
-  .inner{max-width:650px} #end .inner{max-width:700px}
-  .inner h1{font-size:42px;margin:0 0 6px;line-height:1.08}
-  .inner h2{font-size:28px;margin:0 0 14px}
+
+  /* title */
+  #title{background:#05070e}
+  #tbg{position:absolute;inset:0;z-index:0}
+  .tinner{position:relative;z-index:1;text-align:center;max-width:640px;animation:fadeUp 1.5s both .3s}
+  #logo{max-width:340px;max-height:190px;width:auto;height:auto;display:none;margin:0 auto 10px}
+  #logo.on{display:block}
+  .wordmark{font-size:clamp(44px,8vw,78px);letter-spacing:.11em;margin:0;font-weight:300;line-height:1.02}
+  .wordmark b{font-weight:700;color:var(--amber);display:block;letter-spacing:.07em}
+  .tagline{color:var(--teal);font-size:15px;letter-spacing:.2em;text-transform:uppercase;margin:20px 0 34px}
+  .play{background:var(--amber);color:#1a1200;border:none;border-radius:99px;padding:15px 52px;
+        font-size:16px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+        box-shadow:0 0 0 0 rgba(243,168,71,.5);animation:pulse 2.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(243,168,71,.45)}70%{box-shadow:0 0 0 20px rgba(243,168,71,0)}100%{box-shadow:0 0 0 0 rgba(243,168,71,0)}}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .keys{display:flex;gap:20px;justify-content:center;margin-top:34px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+
+  /* intro */
+  #intro{background:#05070e;flex-direction:column}
+  #introline{max-width:720px;text-align:center;font-size:clamp(20px,3.1vw,30px);line-height:1.6;
+             color:#dbe3f4;opacity:0;transition:opacity .9s,transform .9s;transform:translateY(12px)}
+  #introline.on{opacity:1;transform:none}
+  #skip{position:fixed;bottom:34px;right:34px;background:none;border:1px solid var(--line);
+        border-radius:99px;padding:9px 20px;font-size:12px;color:var(--dim);letter-spacing:.1em;text-transform:uppercase}
+  #skip:hover{color:var(--ink);border-color:var(--amber)}
+
+  /* ending */
+  #end{background:var(--bg)} #end .inner{max-width:700px}
+  .inner h2{font-size:30px;margin:0 0 14px}
   .kick{color:var(--amber);font-size:11px;letter-spacing:.17em;text-transform:uppercase;margin-bottom:13px}
   .inner p{color:#c3cde4;font-size:16px;line-height:1.68}
-  .msg{border-left:3px solid var(--amber);padding:12px 18px;margin:22px 0;font-size:17px;line-height:1.6}
-  .keys{display:flex;gap:22px;margin:22px 0;flex-wrap:wrap}
-  .keys div{font-size:13.5px;color:var(--dim)}
-  .keys kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
-            border-radius:6px;padding:3px 9px;font:600 12px ui-sans-serif,system-ui;color:var(--ink);margin-right:5px}
-
-  /* ---- ending: your route as a line of people ---- */
-  .chainhead{margin:34px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
+  .chainhead{margin:32px 0 6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
   .tally{font-size:13px;color:var(--dim);margin:0 0 22px} .tally b{color:var(--teal)}
   .chain{position:relative;padding-left:4px}
-  .link{position:relative;display:flex;gap:16px;padding-bottom:26px;opacity:0;
-        animation:rise .55s cubic-bezier(.2,.8,.3,1) forwards}
+  .link{position:relative;display:flex;gap:16px;padding-bottom:26px;opacity:0;animation:rise .55s cubic-bezier(.2,.8,.3,1) forwards}
   .link::before{content:"";position:absolute;left:6px;top:14px;bottom:-4px;width:2px;background:var(--teal);opacity:.3}
   .link:last-child::before{display:none}
-  .dot{flex-shrink:0;width:14px;height:14px;border-radius:50%;margin-top:4px;
-       background:var(--bg);border:2px solid var(--teal);z-index:1}
+  .dot{flex-shrink:0;width:14px;height:14px;border-radius:50%;margin-top:4px;background:var(--bg);border:2px solid var(--teal);z-index:1}
   .link.w3 .dot{background:var(--rose);border-color:var(--rose);box-shadow:0 0 0 5px rgba(242,114,111,.16)}
   .link.w2 .dot{background:var(--teal)}
   .link.w1 .dot{background:transparent;border-color:var(--dim)}
@@ -129,7 +138,17 @@
   .lline{margin-top:5px;font-size:16px;line-height:1.6;color:#c9d4ea}
   .lgave{margin-top:7px;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal);opacity:.85}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  @media (max-width:760px){#mini,#minilabel{display:none}}
+
+  /* final quote */
+  #final{background:#05070e;flex-direction:column;text-align:center}
+  #quote{max-width:860px;font-size:clamp(26px,4.4vw,48px);line-height:1.46;color:#eef2fb;
+         opacity:0;transition:opacity 2.2s;letter-spacing:.012em}
+  #quote.on{opacity:1}
+  #quote em{color:var(--amber);font-style:normal}
+  #qsub{margin-top:44px;opacity:0;transition:opacity 1.6s;color:var(--dim);font-size:13px;letter-spacing:.2em;text-transform:uppercase}
+  #qsub.on{opacity:1}
+  #qbtn{margin-top:30px;opacity:0;transition:opacity 1.2s} #qbtn.on{opacity:1}
+  @media (max-width:760px){#mini{display:none}#hud{gap:14px;flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -138,27 +157,26 @@
 
 <div id="hud">
   <div class="stat"><b>Time</b><span id="clock">5:50 PM</span></div>
-  <div class="stat"><b>Confidence</b><div class="bar"><i id="confbar"></i></div></div>
+  <div class="stat meter"><b>Confidence <span class="pct" id="confpct">12%</span></b><div class="bar"><i id="confbar"></i></div></div>
+  <div class="stat meter"><b>Fear <span class="pct" id="fearpct">100%</span></b><div class="bar"><i id="fearbar"></i></div></div>
   <div id="obj"><b>Getting to</b><span id="goalname">Nehru Nagar Bus Depot</span><small id="objsub">You have no idea where that is.</small></div>
 </div>
 
-<div id="minilabel">What you know of Kesarpur</div>
 <div id="mini"><canvas id="mcv"></canvas></div>
+<button id="sound">♪ music on</button>
 <div id="prompt"></div>
 <div id="toast"></div>
 
-<div id="talk">
-  <div class="card">
-    <div class="who"><b id="npcname"></b><small id="npclook"></small></div>
-    <div class="speech think" id="speech">…</div>
-    <div class="row">
-      <input id="q" placeholder="Say something — anything you like…" autocomplete="off" />
-      <button class="btn" id="send">Ask</button>
-      <button class="btn ghost" id="leave">Leave</button>
-    </div>
-    <div class="hint">They only know their own part of the city. <span class="tag" id="src">—</span></div>
+<div id="talk"><div class="card">
+  <div class="who"><b id="npcname"></b><small id="npclook"></small></div>
+  <div class="speech think" id="speech">…</div>
+  <div class="row">
+    <input id="q" placeholder="Say something — anything you like…" autocomplete="off" />
+    <button class="btn" id="send">Ask</button>
+    <button class="btn ghost" id="leave">Leave</button>
   </div>
-</div>
+  <div class="hint">They only know their own part of the city. <span class="tag" id="src">—</span></div>
+</div></div>
 
 <div id="board"><div class="bcard">
   <h3 id="btitle"></h3><p id="bsub"></p><div id="bdest"></div>
@@ -166,35 +184,39 @@
 </div></div>
 
 <!-- ============ TITLE ============ -->
-<div class="screen" id="title"><div class="inner">
-  <div class="kick">LARPATHON · Dec 22, 2026</div>
-  <h1 class="serif">Ask a Stranger</h1>
-  <p style="font-size:18px;color:var(--amber);margin-top:0">Your first journey alone, across a city you do not know.</p>
-  <p>The train has left you at Kesarpur Junction. Your cousin is waiting at
-     <b>Nehru Nagar Bus Depot</b>, somewhere across the city, and the last bus out
-     goes at <b>7:40 PM</b>. Your phone is dead. Nobody is coming to get you.</p>
-  <p><b>So the city is dark.</b> You can only see as far as you are brave enough to look.
-     There is no quest marker and no route line. The only thing that opens up this map
-     is a person — so you walk up to someone, and you ask.</p>
-  <p>They answer as themselves. The tea stall owner has never taken the metro. The
-     delivery rider has eleven seconds. The man under the flyover knows every bus in
-     the north, and nobody ever asks him anything.</p>
-  <div class="keys">
-    <div><kbd>W A S D</kbd>or<kbd>↑ ← ↓ →</kbd>walk</div>
-    <div><kbd>E</kbd>talk to someone · board a bus</div>
-    <div><kbd>Shift</kbd>hurry</div>
+<div class="screen" id="title">
+  <canvas id="tbg"></canvas>
+  <div class="tinner">
+    <img id="logo" src="logo.png" alt="NOT SO ALONE" />
+    <h1 class="wordmark" id="wordmark">NOT SO<b>ALONE</b></h1>
+    <div class="tagline">Lost in a city. Found through kindness.</div>
+    <button class="play" id="start">Play</button>
+    <div class="keys">
+      <div><kbd>W A S D</kbd>walk</div><div><kbd>E</kbd>talk</div><div><kbd>Shift</kbd>hurry</div>
+    </div>
   </div>
-  <p><button class="btn" id="start">Step off the train</button>
-     <span class="hint" style="margin-left:12px">Headphones on, if you have them</span></p>
-</div></div>
+</div>
+
+<!-- ============ INTRO ============ -->
+<div class="screen hide" id="intro">
+  <div id="introline"></div>
+  <button id="skip">Skip</button>
+</div>
 
 <!-- ============ END ============ -->
 <div class="screen hide" id="end"><div class="inner">
   <div class="kick" id="endkick"></div>
   <h2 class="serif" id="endtitle"></h2>
   <div id="endbody"></div>
-  <p style="margin-top:26px"><button class="btn" id="again">Travel again</button></p>
+  <p style="margin-top:28px"><button class="btn" id="cont">Continue</button></p>
 </div></div>
+
+<!-- ============ FINAL QUOTE ============ -->
+<div class="screen hide" id="final">
+  <div id="quote" class="serif">“Every city has a thousand stories.<br><em>Today, a few strangers became part of yours.</em>”</div>
+  <div id="qsub">Not so alone</div>
+  <button class="btn ghost" id="qbtn">Travel again</button>
+</div>
 
 <script type="module">
 import { NODES, ADJ, PEOPLE, START, GOAL, START_MIN, LAST_BUS } from "./city.js";
@@ -203,117 +225,183 @@ import * as Wd from "./world.js";
 const $ = id => document.getElementById(id);
 const cv = $("cv"), cx = cv.getContext("2d");
 const mcv = $("mcv"), mx = mcv.getContext("2d");
+const tbg = $("tbg"), tx = tbg.getContext("2d");
 const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const clock = m => { const h=Math.floor(m/60)%24, mm=String(m%60).padStart(2,"0");
   return `${h%12===0?12:h%12}:${mm} ${h<12?"AM":"PM"}`; };
 
+/* logo is optional — the wordmark stands in if it isn't there */
+$("logo").onload = () => { $("logo").classList.add("on"); $("wordmark").style.display = "none"; };
+$("logo").onerror = () => {};
+
 /* ===================== sound ===================== */
-let AC = null;
+let AC = null, master = null, musicGain = null, musicOn = true, musicTimer = null;
 const sound = {
-  on(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); },
-  blip(f=520, d=.09, type="sine", vol=.09){
+  init(){
+    if (AC) return;
+    AC = new (window.AudioContext||window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 1; master.connect(AC.destination);
+    musicGain = AC.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
+  },
+  blip(f=520,d=.09,type="sine",vol=.09){
     if(!AC) return;
     const o=AC.createOscillator(), g=AC.createGain();
     o.type=type; o.frequency.value=f; g.gain.value=vol;
     g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+d);
-    o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime+d);
+    o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime+d);
   },
-  step(){ this.blip(90+Math.random()*40, .05, "triangle", .035); },
-  chime(){ this.blip(660,.12,"sine",.07); setTimeout(()=>this.blip(880,.16,"sine",.055),85); },
-  horn(){ this.blip(180,.4,"sawtooth",.05); },
-  sad(){ this.blip(200,.3,"sine",.07); }
+  step(){ this.blip(88+Math.random()*36,.05,"triangle",.03); },
+  chime(){ this.blip(659,.13,"sine",.06); setTimeout(()=>this.blip(880,.18,"sine",.045),88); },
+  horn(){ this.blip(170,.38,"sawtooth",.045); },
+  sad(){ this.blip(190,.32,"sine",.06); }
 };
 
+/* A slow four-chord loop with a sparse pentatonic melody over it.
+   Nothing dramatic — the sound of being somewhere you don't know yet. */
+const CHORDS = [[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,207.7,246.9]];
+const PENTA = [523.3,587.3,659.3,784,880,1046.5];
+const music = {
+  voices: [], chord: 0,
+  start(){
+    sound.init();
+    if (this.voices.length) return;
+    for (let i=0;i<3;i++){
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = i===2 ? "triangle" : "sine";
+      o.frequency.value = CHORDS[0][i];
+      g.gain.value = .14; o.connect(g); g.connect(musicGain); o.start();
+      this.voices.push({o,g});
+    }
+    musicGain.gain.linearRampToValueAtTime(musicOn ? .055 : 0, AC.currentTime + 4);
+    this.next(); this.pluck();
+  },
+  next(){
+    if (!AC) return;
+    this.chord = (this.chord + 1) % CHORDS.length;
+    this.voices.forEach((v,i) =>
+      v.o.frequency.linearRampToValueAtTime(CHORDS[this.chord][i], AC.currentTime + 3.4));
+    musicTimer = setTimeout(()=>this.next(), 9000);
+  },
+  pluck(){
+    if (!AC) return;
+    if (musicOn && Math.random() < .72){
+      const f = PENTA[(Math.random()*PENTA.length)|0];
+      const o=AC.createOscillator(), g=AC.createGain();
+      o.type="triangle"; o.frequency.value=f;
+      g.gain.setValueAtTime(.0001, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(.05, AC.currentTime+.04);
+      g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+2.4);
+      o.connect(g); g.connect(musicGain); o.start(); o.stop(AC.currentTime+2.5);
+    }
+    setTimeout(()=>this.pluck(), 2200 + Math.random()*2600);
+  },
+  toggle(){
+    musicOn = !musicOn;
+    if (AC) musicGain.gain.linearRampToValueAtTime(musicOn ? .055 : 0, AC.currentTime + .5);
+    $("sound").textContent = musicOn ? "♪ music on" : "♪ music off";
+  },
+  fade(sec=3){ if (AC) musicGain.gain.linearRampToValueAtTime(0, AC.currentTime + sec); }
+};
+$("sound").onclick = () => music.toggle();
+
 /* ===================== state ===================== */
-let S, keys = {}, last = 0, cam = {x:0,y:0};
+let S, keys = {}, last = 0, cam = {x:0,y:0}, phase = "title";
 
 function spawnPeople(){
   const out = [];
   for (const p of PEOPLE){
     const list = PEOPLE.filter(q => q.at === p.at);
     const i = list.indexOf(p), n = list.length;
-    const a = (i / n) * Math.PI * 2 + 0.7;
-    const r = 52;
+    const a = (i/n)*Math.PI*2 + .7;
     const base = Wd.WP[p.at];
-    const pos = Wd.nearestOpen(base.x + Math.cos(a)*r, base.y + Math.sin(a)*r);
+    const pos = Wd.nearestOpen(base.x + Math.cos(a)*52, base.y + Math.sin(a)*52);
     out.push({ ...p, x:pos.x, y:pos.y, phase: Math.random()*6.28 });
   }
   return out;
 }
-
 function ambient(){
   const out = [];
-  for (const s of Wd.SEGS){
-    const n = 2;
-    for (let i=0;i<n;i++){
-      const t = .2 + Math.random()*.6;
-      const x = s.p.x + (s.q.x-s.p.x)*t, y = s.p.y + (s.q.y-s.p.y)*t;
-      const pos = Wd.nearestOpen(x,y);
-      out.push({ x:pos.x, y:pos.y, hx:pos.x, hy:pos.y,
-                 dir: Math.random()*6.28, sp: 22+Math.random()*26,
-                 tone: Math.random(), phase: Math.random()*6.28 });
-    }
+  for (const s of Wd.SEGS) for (let i=0;i<2;i++){
+    const t = .2 + Math.random()*.6;
+    const pos = Wd.nearestOpen(s.p.x+(s.q.x-s.p.x)*t, s.p.y+(s.q.y-s.p.y)*t);
+    out.push({ x:pos.x, y:pos.y, hx:pos.x, hy:pos.y, dir:Math.random()*6.28,
+               sp:22+Math.random()*26, tone:Math.random(), phase:Math.random()*6.28 });
   }
   return out;
 }
+function initVehicles(){
+  const v = [], seen = new Set();
+  for (const id in NODES) for (const e of ADJ[id]){
+    if (e.mode === "walk") continue;
+    const key = [id,e.to].sort().join("|")+e.mode;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    v.push({ a:id, b:e.to, mode:e.mode, mins:e.mins, t:Math.random()*34,
+             period: e.mode==="metro"?26:38, dwell:9 });
+  }
+  return v;
+}
+const atStop = v => (v.t % v.period) < v.dwell;
+
+const GOAL_DIST = Math.hypot(Wd.WP[GOAL].x-Wd.WP[START].x, Wd.WP[GOAL].y-Wd.WP[START].y);
 
 function fresh(){
   const st = Wd.WP[START];
   return {
-    px: st.x, py: st.y + 40, vx:0, vy:0, face:1, walkPhase:0, moving:false,
-    min: START_MIN, acc: 0,
-    conf: 100,
-    known: new Set([START]),        // places you've been told about
-    found: new Set([START]),        // places you've physically reached
-    spoken: new Set(),
-    chain: [], helpers: [], rebuffs: 0, asked: 0,
+    px: st.x, py: st.y+40, face:1, walkPhase:0, moving:false,
+    min: START_MIN, acc:0,
+    conf: 12, fear: 100,          // shown: the emotional journey
+    spirit: 100,                  // hidden: how close you are to giving up
+    fearSpike: 0, bestProg: 0,
+    known: new Set([START]), found: new Set([START]), spoken: new Set(),
+    chain: [], helpers: [], rebuffs: 0, asked: 0, useful: 0, kind: 0,
     explored: new Uint8Array(Wd.GW*Wd.GH),
-    people: spawnPeople(),
-    crowd: ambient(),
-    vehicles: [],
-    at: START, over: false, stepT: 0, lostT: 0,
-    jitter: {}
+    people: spawnPeople(), crowd: ambient(), vehicles: initVehicles(),
+    at: START, over: false, arriving: 0, stepT: 0, lostT: 0, jitter: {}
   };
 }
-
-/* places you've been told about but not yet found sit on the minimap
-   roughly, not exactly — you still have to go and find them */
 function jitterFor(id){
   if (!S.jitter[id]){
-    const a = (id.charCodeAt(0)*37 + id.length*91) % 628 / 100;
+    const a = ((id.charCodeAt(0)*37 + id.length*91) % 628)/100;
     S.jitter[id] = { x: Math.cos(a)*120, y: Math.sin(a)*120 };
   }
   return S.jitter[id];
 }
 
-/* ===================== toasts ===================== */
 function toast(text, cls){
   const d = document.createElement("div");
-  d.className = "t" + (cls ? " "+cls : "");
-  d.textContent = text;
+  d.className = "t"+(cls?" "+cls:""); d.textContent = text;
   $("toast").appendChild(d);
-  setTimeout(()=>{ d.style.transition="opacity .5s"; d.style.opacity=0;
-                   setTimeout(()=>d.remove(),520); }, 3400);
+  setTimeout(()=>{ d.style.transition="opacity .5s"; d.style.opacity=0; setTimeout(()=>d.remove(),520); },3600);
 }
 
-/* ===================== vehicles ===================== */
-/* Buses and trains run to their own clock. Miss one and you wait. */
-function initVehicles(){
-  const v = [];
-  const seen = new Set();
-  for (const id in NODES){
-    for (const e of ADJ[id]){
-      if (e.mode === "walk") continue;
-      const key = [id, e.to].sort().join("|") + e.mode;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      v.push({ a:id, b:e.to, mode:e.mode, mins:e.mins,
-               t: Math.random()*34, period: e.mode==="metro"?26:38, dwell:9 });
-    }
+/* ===================== the two meters =====================
+   Confidence tracks what you have actually achieved, and only ever
+   climbs. Fear is how it feels right now — it falls as people help you
+   and as the city starts making sense, but it spikes when you are
+   snapped at or lost in the dark. They are not mirrors of each other.
+--------------------------------------------------------------- */
+function emotions(dt){
+  const d = Math.hypot(S.px-Wd.WP[GOAL].x, S.py-Wd.WP[GOAL].y);
+  S.bestProg = Math.max(S.bestProg, clamp(1 - d/GOAL_DIST, 0, 1));
+  const prog = S.bestProg;
+  const disc = (S.found.size-1)/(Object.keys(NODES).length-1);
+  const help = Math.min(1, S.useful/6);
+  const kindF = Math.min(1, S.kind/5);
+
+  const confTarget = clamp(12 + 34*disc + 18*help + 36*prog, 12, 100);
+  if (confTarget > S.conf) S.conf += (confTarget-S.conf) * Math.min(1, dt*.9);
+
+  S.fearSpike = Math.max(0, S.fearSpike - dt*3.2);
+  const fearTarget = clamp(100 - 52*prog - 24*kindF - 18*disc + S.fearSpike, 0, 100);
+  S.fear += (fearTarget-S.fear) * Math.min(1, dt*.7);
+
+  if (S.arriving > 0){
+    S.arriving -= dt;
+    S.conf += (100-S.conf)*Math.min(1,dt*3);
+    S.fear += (0-S.fear)*Math.min(1,dt*3);
   }
-  return v;
 }
-const atStop = v => (v.t % v.period) < v.dwell;
 
 /* ===================== input ===================== */
 addEventListener("keydown", e => {
@@ -326,290 +414,257 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 addEventListener("blur", () => keys = {});
 
-/* ===================== interaction ===================== */
 function nearestPerson(){
-  let best = null, bd = 78;
-  for (const p of S.people){
-    const d = Math.hypot(p.x - S.px, p.y - S.py);
-    if (d < bd){ bd = d; best = p; }
-  }
+  let best=null, bd=78;
+  for (const p of S.people){ const d=Math.hypot(p.x-S.px,p.y-S.py); if(d<bd){bd=d;best=p;} }
   return best;
 }
 function vehicleHere(){
-  const here = Wd.placeAt(S.px, S.py);
-  if (!here) return null;
-  for (const v of S.vehicles){
-    if ((v.a === here || v.b === here) && atStop(v)) return { v, from: here };
-  }
+  const here = Wd.placeAt(S.px,S.py); if(!here) return null;
+  for (const v of S.vehicles) if ((v.a===here||v.b===here) && atStop(v)) return {v,from:here};
   return null;
 }
-
 function interact(){
-  if (S.over || $("talk").classList.contains("on") || $("board").classList.contains("on")) return;
+  if (phase!=="play" || S.over) return;
+  if ($("talk").classList.contains("on") || $("board").classList.contains("on")) return;
   const p = nearestPerson();
   if (p) return openTalk(p);
-  const ride = vehicleHere();
-  if (ride) return openBoard(ride.from);
+  const r = vehicleHere();
+  if (r) return openBoard(r.from);
 }
 
 /* ===================== dialogue ===================== */
-let cur = null, busy = false;
+let cur=null, busy=false;
 function openTalk(p){
-  cur = p; busy = false; sound.on();
-  $("npcname").textContent = p.name;
-  $("npclook").textContent = p.look;
-  $("speech").className = "speech think";
+  cur=p; busy=false;
+  $("npcname").textContent=p.name; $("npclook").textContent=p.look;
+  $("speech").className="speech think";
   $("speech").textContent = S.spoken.has(p.id) ? "They look up again, waiting."
                                                : "They haven't noticed you yet. What do you say?";
-  $("src").textContent = "—";
-  $("q").value = "";
+  $("src").textContent="—"; $("q").value="";
   $("talk").classList.add("on");
-  setTimeout(()=>$("q").focus(), 40);
+  setTimeout(()=>$("q").focus(),40);
 }
-function closeTalk(){ $("talk").classList.remove("on"); cur = null; }
+function closeTalk(){ $("talk").classList.remove("on"); cur=null; }
 
 async function send(){
-  if (!cur || busy || S.over) return;
-  const q = $("q").value.trim(); if (!q) return;
-  busy = true; $("send").disabled = true; $("q").value = "";
-  $("speech").className = "speech think"; $("speech").textContent = "…";
+  if (!cur||busy||S.over) return;
+  const q=$("q").value.trim(); if(!q) return;
+  busy=true; $("send").disabled=true; $("q").value="";
+  $("speech").className="speech think"; $("speech").textContent="…";
   S.min += 2;
 
   const places = {};
-  for (const id of cur.knows) places[id] = NODES[id].name;
+  for (const id of cur.knows) places[id]=NODES[id].name;
 
   let data;
-  try {
-    const r = await fetch("/api/ask", {
-      method:"POST", headers:{"content-type":"application/json"},
+  try{
+    const r = await fetch("/api/ask",{method:"POST",headers:{"content-type":"application/json"},
       body: JSON.stringify({
-        person:{ name:cur.name, look:cur.look, persona:cur.persona,
-                 knows:cur.knows, warmthBias:cur.warmthBias, fallback:cur.fallback },
+        person:{name:cur.name,look:cur.look,persona:cur.persona,knows:cur.knows,
+                warmthBias:cur.warmthBias,fallback:cur.fallback},
         places, question:q,
-        state:{ clock:clock(S.min), atName:NODES[Wd.placeAt(S.px,S.py)||S.at].name,
-                goalName:NODES[GOAL].name, courage:S.conf, repeat:S.spoken.has(cur.id) }
-      })
-    });
+        state:{clock:clock(S.min),atName:NODES[Wd.placeAt(S.px,S.py)||S.at].name,
+               goalName:NODES[GOAL].name,courage:Math.round(100-S.fear),repeat:S.spoken.has(cur.id)}
+      })});
     data = await r.json();
-  } catch {
-    data = { speech:cur.fallback, reveal:cur.knows,
-             warmth: cur.warmthBias==="high"?3:cur.warmthBias==="low"?0:2, source:"offline" };
+  }catch{
+    data = {speech:cur.fallback, reveal:cur.knows,
+            warmth: cur.warmthBias==="high"?3:cur.warmthBias==="low"?0:2, source:"offline"};
   }
 
-  $("speech").className = "speech";
+  $("speech").className="speech";
   $("speech").textContent = data.speech;
-  $("src").textContent = data.source || "—";
+  $("src").textContent = data.source||"—";
 
-  S.conf = clamp(S.conf + [-14,-3,6,14][data.warmth ?? 2], 0, 100);
-  S.spoken.add(cur.id);
-  S.asked++;
+  const w = data.warmth ?? 2;
+  S.spoken.add(cur.id); S.asked++;
 
-  const got = [];
-  for (const id of (data.reveal || [])){
+  const got=[];
+  for (const id of (data.reveal||[])){
     if (!NODES[id] || S.known.has(id)) continue;
     S.known.add(id); got.push(NODES[id].name);
   }
-  if (got.length){ sound.chime(); toast(`${cur.name} tells you roughly where to find ${got.join(" and ")}. Go and look.`); }
-  if (got.length || (data.warmth ?? 2) >= 2){
-    S.chain.push({ name:cur.name, look:cur.look, line:data.speech, warmth:data.warmth ?? 2,
-                   gave:got, at:NODES[Wd.placeAt(S.px,S.py)||S.at].name, clock:clock(S.min) });
+  if (got.length){
+    S.useful++; S.spirit = clamp(S.spirit+10,0,100);
+    sound.chime();
+    toast(`${cur.name} tells you roughly where to find ${got.join(" and ")}. Go and look.`);
   }
-  if ((data.warmth ?? 2) >= 2 && !S.helpers.some(h=>h.name===cur.name))
-    S.helpers.push({ name:cur.name, line:data.speech });
-  if (data.warmth === 0){ S.rebuffs++; sound.sad(); toast(`${cur.name} has no time for you.`, "bad"); }
-  if (data.warmth === 3) toast(`${cur.name} goes out of their way for you.`, "warm");
+  if (w>=2){ S.kind++; S.spirit = clamp(S.spirit+9,0,100); S.fearSpike = Math.max(0,S.fearSpike-6); }
+  if (w===0){
+    S.rebuffs++; S.spirit = clamp(S.spirit-17,0,100); S.fearSpike = Math.min(26,S.fearSpike+11);
+    sound.sad(); toast(`${cur.name} has no time for you.`,"bad");
+  }
+  if (w===3) toast(`${cur.name} goes out of their way for you.`,"warm");
 
-  busy = false; $("send").disabled = false; $("q").focus();
-  if (S.conf <= 0) { closeTalk(); finish(false,"nerve"); }
+  if (got.length || w>=2)
+    S.chain.push({name:cur.name,look:cur.look,line:data.speech,warmth:w,gave:got,
+                  at:NODES[Wd.placeAt(S.px,S.py)||S.at].name,clock:clock(S.min)});
+  if (w>=2 && !S.helpers.some(h=>h.name===cur.name))
+    S.helpers.push({name:cur.name,line:data.speech});
+
+  busy=false; $("send").disabled=false; $("q").focus();
+  if (S.spirit<=0){ closeTalk(); finish(false,"nerve"); }
 }
 
 /* ===================== boarding ===================== */
 function openBoard(from){
-  const opts = [];
+  const opts=[];
   for (const v of S.vehicles){
-    if (!atStop(v)) continue;
-    if (v.a !== from && v.b !== from) continue;
-    const to = v.a === from ? v.b : v.a;
-    opts.push({ to, mode:v.mode, mins:v.mins, known:S.known.has(to) });
+    if (!atStop(v) || (v.a!==from && v.b!==from)) continue;
+    const to = v.a===from ? v.b : v.a;
+    opts.push({to,mode:v.mode,mins:v.mins,known:S.known.has(to)});
   }
   if (!opts.length) return;
-  $("btitle").textContent = { metro:"A train is at the platform", auto:"An auto is waiting", bus:"A bus is at the stop" }[opts[0].mode] || "A bus is at the stop";
+  $("btitle").textContent = {metro:"A train is at the platform",auto:"An auto is waiting",
+                             bus:"A bus is at the stop"}[opts[0].mode] || "A bus is at the stop";
   $("bsub").textContent = "It won't wait long.";
-  const box = $("bdest"); box.innerHTML = "";
+  const box=$("bdest"); box.innerHTML="";
   for (const o of opts){
-    const b = document.createElement("button");
-    b.className = "dest";
-    b.innerHTML = o.known
-      ? `<b>${NODES[o.to].name}</b><small>${o.mode} · ${o.mins} min</small>`
-      : `<b>Somewhere you don't know</b><small>the board is too faded to read</small>`;
+    const b=document.createElement("button"); b.className="dest";
+    b.innerHTML = o.known ? `<b>${NODES[o.to].name}</b><small>${o.mode} · ${o.mins} min</small>`
+                          : `<b>Somewhere you don't know</b><small>the board is too faded to read</small>`;
     b.onclick = () => ride(o);
     box.appendChild(b);
   }
-  $("board").classList.add("on");
-  sound.horn();
+  $("board").classList.add("on"); sound.horn();
 }
 function ride(o){
   $("board").classList.remove("on");
   S.min += o.mins;
-  const p = Wd.nearestOpen(Wd.WP[o.to].x, Wd.WP[o.to].y + 46);
-  S.px = p.x; S.py = p.y;
+  const p = Wd.nearestOpen(Wd.WP[o.to].x, Wd.WP[o.to].y+46);
+  S.px=p.x; S.py=p.y;
   arrive(o.to);
-  toast(`${o.mins} minutes later you get down at ${NODES[o.to].name}.`);
-  check();
+  if (!S.over) toast(`${o.mins} minutes later you get down at ${NODES[o.to].name}.`);
+  if (S.min>=LAST_BUS) finish(false,"time");
 }
 
-/* ===================== arriving ===================== */
 function arrive(id){
   S.at = id;
   if (!S.found.has(id)){
     S.found.add(id); S.known.add(id);
+    S.spirit = clamp(S.spirit+7,0,100);
+    S.fearSpike = Math.max(0,S.fearSpike-5);
     sound.chime();
     toast(`You find it: ${NODES[id].name}. ${NODES[id].blurb}`);
-    S.conf = clamp(S.conf + 4, 0, 100);
   }
-  if (id === GOAL) finish(true);
+  if (id === GOAL && !S.over){ S.arriving = 1.4; setTimeout(()=>finish(true),1500); S.over = "pending"; }
 }
 
 /* ===================== loop ===================== */
 function step(dt){
-  if (S.over) return;
-
-  // clock: about one city minute every 2.3 seconds
+  if (S.over) { emotions(dt); return; }
   S.acc += dt;
   while (S.acc > 2.3){ S.acc -= 2.3; S.min++; }
 
   const talking = $("talk").classList.contains("on") || $("board").classList.contains("on");
-  let dx = 0, dy = 0;
+  let dx=0, dy=0;
   if (!talking){
-    if (keys.a || keys.arrowleft) dx -= 1;
-    if (keys.d || keys.arrowright) dx += 1;
-    if (keys.w || keys.arrowup) dy -= 1;
-    if (keys.s || keys.arrowdown) dy += 1;
+    if (keys.a||keys.arrowleft) dx-=1;
+    if (keys.d||keys.arrowright) dx+=1;
+    if (keys.w||keys.arrowup) dy-=1;
+    if (keys.s||keys.arrowdown) dy+=1;
   }
-  const len = Math.hypot(dx,dy);
-  S.moving = len > 0;
-  const rush = keys.shift ? 1.55 : 1;
-  const sp = 176 * rush;
+  const len=Math.hypot(dx,dy); S.moving=len>0;
+  const rush = keys.shift?1.55:1;
   if (len){
     dx/=len; dy/=len;
-    if (dx) S.face = dx > 0 ? 1 : -1;
-    const nx = S.px + dx*sp*dt, ny = S.py + dy*sp*dt;
-    if (Wd.walkable(nx, S.py)) S.px = nx;
-    if (Wd.walkable(S.px, ny)) S.py = ny;
-    S.walkPhase += dt * (rush>1 ? 13 : 9);
-    S.stepT += dt * rush;
-    if (S.stepT > .32){ S.stepT = 0; sound.step(); }
-    if (rush > 1){ S.acc += dt * .8; }           // hurrying burns the clock
+    if (dx) S.face = dx>0?1:-1;
+    const nx=S.px+dx*176*rush*dt, ny=S.py+dy*176*rush*dt;
+    if (Wd.walkable(nx,S.py)) S.px=nx;
+    if (Wd.walkable(S.px,ny)) S.py=ny;
+    S.walkPhase += dt*(rush>1?13:9);
+    S.stepT += dt*rush;
+    if (S.stepT>.32){ S.stepT=0; sound.step(); }
+    if (rush>1) S.acc += dt*.8;
   }
 
-  // remember where you've walked
-  const gx = (S.px/Wd.CELL)|0, gy = (S.py/Wd.CELL)|0, R = 11;
+  const gx=(S.px/Wd.CELL)|0, gy=(S.py/Wd.CELL)|0, R=11;
   for (let y=-R;y<=R;y++) for (let x=-R;x<=R;x++){
-    if (x*x+y*y > R*R) continue;
-    const ix = gx+x, iy = gy+y;
-    if (ix>=0&&iy>=0&&ix<Wd.GW&&iy<Wd.GH) S.explored[iy*Wd.GW+ix] = 1;
+    if (x*x+y*y>R*R) continue;
+    const ix=gx+x, iy=gy+y;
+    if (ix>=0&&iy>=0&&ix<Wd.GW&&iy<Wd.GH) S.explored[iy*Wd.GW+ix]=1;
   }
 
-  const here = Wd.placeAt(S.px, S.py);
-  if (here && here !== S.at) arrive(here);
-  else if (!here) S.at = S.at;
+  const here = Wd.placeAt(S.px,S.py);
+  if (here && here!==S.at) arrive(here);
 
-  // walking through streets you don't know wears you down
   if (S.moving && !here){
     S.lostT += dt;
-    if (S.lostT > 2.4){ S.lostT = 0; S.conf = clamp(S.conf - 0.8, 0, 100); }
-  }
+    if (S.lostT>2.4){ S.lostT=0; S.spirit=clamp(S.spirit-1.1,0,100); S.fearSpike=Math.min(22,S.fearSpike+1.6); }
+  } else S.lostT = Math.max(0, S.lostT-dt);
 
   for (const v of S.vehicles) v.t += dt;
   for (const c of S.crowd){
-    const nx = c.x + Math.cos(c.dir)*c.sp*dt, ny = c.y + Math.sin(c.dir)*c.sp*dt;
-    if (Wd.walkable(nx,ny) && Math.hypot(nx-c.hx, ny-c.hy) < 190){ c.x=nx; c.y=ny; }
-    else c.dir += 1.6 + Math.random();
+    const nx=c.x+Math.cos(c.dir)*c.sp*dt, ny=c.y+Math.sin(c.dir)*c.sp*dt;
+    if (Wd.walkable(nx,ny) && Math.hypot(nx-c.hx,ny-c.hy)<190){ c.x=nx; c.y=ny; }
+    else c.dir += 1.6+Math.random();
     c.phase += dt*7;
   }
 
-  if (S.conf <= 0) return finish(false,"nerve");
-  if (S.min >= LAST_BUS) return finish(false,"time");
+  emotions(dt);
+  if (S.spirit<=0) return finish(false,"nerve");
+  if (S.min>=LAST_BUS) return finish(false,"time");
 }
-function check(){ if (S.conf<=0) finish(false,"nerve"); else if (S.min>=LAST_BUS) finish(false,"time"); }
 
 /* ===================== drawing ===================== */
 function fit(){
-  const d = devicePixelRatio||1;
-  cv.width = innerWidth*d; cv.height = innerHeight*d;
-  cx.setTransform(d,0,0,d,0,0);
-  const r = mcv.getBoundingClientRect();
-  mcv.width = r.width*d; mcv.height = r.height*d;
-  mx.setTransform(d,0,0,d,0,0);
+  const d=devicePixelRatio||1;
+  cv.width=innerWidth*d; cv.height=innerHeight*d; cx.setTransform(d,0,0,d,0,0);
+  const r=mcv.getBoundingClientRect(); mcv.width=r.width*d; mcv.height=r.height*d; mx.setTransform(d,0,0,d,0,0);
+  tbg.width=innerWidth*d; tbg.height=innerHeight*d; tx.setTransform(d,0,0,d,0,0);
 }
 addEventListener("resize", fit);
 
-function figure(g, x, y, phase, moving, col, scale=1, face=1){
-  const sw = moving ? Math.sin(phase)*4.4 : 0;
-  g.save(); g.translate(x,y); g.scale(scale*face, scale);
-  g.fillStyle = "rgba(0,0,0,.34)";
-  g.beginPath(); g.ellipse(0, 3, 9, 3.6, 0, 0, 7); g.fill();
-  g.strokeStyle = col; g.lineWidth = 3; g.lineCap = "round";
-  g.beginPath(); g.moveTo(-1.5, -2); g.lineTo(-1.5+sw*.5, 3);
-                 g.moveTo(1.5, -2);  g.lineTo(1.5-sw*.5, 3); g.stroke();
-  g.fillStyle = col;
-  g.beginPath(); g.roundRect(-5, -15, 10, 14, 4); g.fill();
-  g.strokeStyle = col; g.lineWidth = 2.6;
+function figure(g,x,y,ph,moving,col,scale=1,face=1){
+  const sw = moving ? Math.sin(ph)*4.4 : 0;
+  g.save(); g.translate(x,y); g.scale(scale*face,scale);
+  g.fillStyle="rgba(0,0,0,.34)"; g.beginPath(); g.ellipse(0,3,9,3.6,0,0,7); g.fill();
+  g.strokeStyle=col; g.lineWidth=3; g.lineCap="round";
+  g.beginPath(); g.moveTo(-1.5,-2); g.lineTo(-1.5+sw*.5,3);
+                 g.moveTo(1.5,-2);  g.lineTo(1.5-sw*.5,3); g.stroke();
+  g.fillStyle=col; g.beginPath(); g.roundRect(-5,-15,10,14,4); g.fill();
+  g.lineWidth=2.6;
   g.beginPath(); g.moveTo(-5,-12); g.lineTo(-7-sw*.3,-5);
                  g.moveTo(5,-12);  g.lineTo(7+sw*.3,-5); g.stroke();
-  g.fillStyle = "#e3c9a8";
-  g.beginPath(); g.arc(0,-19,5.2,0,7); g.fill();
+  g.fillStyle="#e3c9a8"; g.beginPath(); g.arc(0,-19,5.2,0,7); g.fill();
   g.restore();
 }
 
 function draw(){
-  const w = innerWidth, h = innerHeight;
-  cam.x += (S.px - w/2 - cam.x) * .12;
-  cam.y += (S.py - h/2 - cam.y) * .12;
-  cam.x = clamp(cam.x, 0, Math.max(0, Wd.W - w));
-  cam.y = clamp(cam.y, 0, Math.max(0, Wd.H - h));
+  const w=innerWidth, h=innerHeight;
+  cam.x += (S.px-w/2-cam.x)*.12; cam.y += (S.py-h/2-cam.y)*.12;
+  cam.x = clamp(cam.x,0,Math.max(0,Wd.W-w)); cam.y = clamp(cam.y,0,Math.max(0,Wd.H-h));
+  cx.fillStyle="#070a12"; cx.fillRect(0,0,w,h);
+  cx.save(); cx.translate(-cam.x,-cam.y);
+  const L=cam.x-70,R=cam.x+w+70,T=cam.y-70,B=cam.y+h+70;
 
-  cx.fillStyle = "#070a12"; cx.fillRect(0,0,w,h);
-  cx.save(); cx.translate(-cam.x, -cam.y);
+  cx.fillStyle="#171d2e";
+  const c0=Math.max(0,(L/Wd.CELL)|0), c1=Math.min(Wd.GW-1,(R/Wd.CELL)|0);
+  const r0=Math.max(0,(T/Wd.CELL)|0), r1=Math.min(Wd.GH-1,(B/Wd.CELL)|0);
+  for (let gy=r0;gy<=r1;gy++) for (let gx=c0;gx<=c1;gx++)
+    if (Wd.MASK[gy*Wd.GW+gx]) cx.fillRect(gx*Wd.CELL,gy*Wd.CELL,Wd.CELL+1,Wd.CELL+1);
 
-  const L = cam.x-70, R = cam.x+w+70, T = cam.y-70, B = cam.y+h+70;
-
-  // roads
-  cx.fillStyle = "#171d2e";
-  const c0 = Math.max(0,(L/Wd.CELL)|0), c1 = Math.min(Wd.GW-1,(R/Wd.CELL)|0);
-  const r0 = Math.max(0,(T/Wd.CELL)|0), r1 = Math.min(Wd.GH-1,(B/Wd.CELL)|0);
-  for (let gy=r0; gy<=r1; gy++) for (let gx=c0; gx<=c1; gx++)
-    if (Wd.MASK[gy*Wd.GW+gx]) cx.fillRect(gx*Wd.CELL, gy*Wd.CELL, Wd.CELL+1, Wd.CELL+1);
-
-  // plazas
   for (const id in Wd.WP){
-    const p = Wd.WP[id];
-    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
-    cx.fillStyle = id===GOAL ? "rgba(243,168,71,.09)" : "rgba(79,209,197,.05)";
+    const p=Wd.WP[id]; if(p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    cx.fillStyle = id===GOAL?"rgba(243,168,71,.09)":"rgba(79,209,197,.05)";
     cx.beginPath(); cx.arc(p.x,p.y,Wd.PLAZA_R,0,7); cx.fill();
   }
-
-  // buildings
   for (const b of Wd.BUILDINGS){
     if (b.x>R||b.x+b.w<L||b.y>B||b.y+b.h<T) continue;
-    const t = b.tone;
-    cx.fillStyle = `rgb(${18+t*16|0},${22+t*18|0},${38+t*22|0})`;
+    cx.fillStyle=`rgb(${18+b.tone*16|0},${22+b.tone*18|0},${38+b.tone*22|0})`;
     cx.fillRect(b.x,b.y,b.w,b.h);
-    cx.fillStyle = "rgba(0,0,0,.3)"; cx.fillRect(b.x,b.y+b.h-5,b.w,5);
-    if (b.lit){
-      cx.fillStyle = "rgba(243,200,120,.16)";
-      for (let i=0;i<3;i++) for (let j=0;j<2;j++)
-        cx.fillRect(b.x+8+i*(b.w-16)/3, b.y+9+j*(b.h-20)/2, 7, 8);
-    }
+    cx.fillStyle="rgba(0,0,0,.3)"; cx.fillRect(b.x,b.y+b.h-5,b.w,5);
+    if (b.lit){ cx.fillStyle="rgba(243,200,120,.16)";
+      for(let i=0;i<3;i++) for(let j=0;j<2;j++)
+        cx.fillRect(b.x+8+i*(b.w-16)/3,b.y+9+j*(b.h-20)/2,7,8); }
   }
-
-  // props
   for (const p of Wd.PROPS){
     if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
-    if (p.kind === "lamp"){
+    if (p.kind==="lamp"){
       cx.strokeStyle="#39425e"; cx.lineWidth=2.4;
       cx.beginPath(); cx.moveTo(p.x,p.y); cx.lineTo(p.x,p.y-20); cx.stroke();
-      const g = cx.createRadialGradient(p.x,p.y-22,2,p.x,p.y-22,52);
+      const g=cx.createRadialGradient(p.x,p.y-22,2,p.x,p.y-22,52);
       g.addColorStop(0,"rgba(243,200,120,.24)"); g.addColorStop(1,"rgba(243,200,120,0)");
       cx.fillStyle=g; cx.beginPath(); cx.arc(p.x,p.y-22,52,0,7); cx.fill();
       cx.fillStyle="#f3c878"; cx.beginPath(); cx.arc(p.x,p.y-22,3,0,7); cx.fill();
@@ -618,115 +673,167 @@ function draw(){
       cx.fillStyle="#2a2016"; cx.fillRect(p.x-1.6,p.y-12,3.2,12);
     }
   }
-
-  // vehicles at stops
   for (const v of S.vehicles){
     if (!atStop(v)) continue;
-    for (const end of [v.a, v.b]){
-      const p = Wd.WP[end];
-      if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
-      const col = v.mode==="metro" ? "#4fd1c5" : v.mode==="auto" ? "#f3c878" : "#6ee7a8";
-      cx.fillStyle = col; cx.globalAlpha = .9;
-      cx.beginPath(); cx.roundRect(p.x-26, p.y-50, 52, 22, 5); cx.fill();
-      cx.globalAlpha = 1;
-      cx.fillStyle = "#0b1020"; cx.font="700 10px ui-sans-serif,system-ui"; cx.textAlign="center";
-      cx.fillText({metro:"TRAIN",auto:"AUTO",bus:"BUS"}[v.mode]||"BUS", p.x, p.y-35);
+    for (const end of [v.a,v.b]){
+      const p=Wd.WP[end]; if(p.x<L||p.x>R||p.y<T||p.y>B) continue;
+      cx.fillStyle = v.mode==="metro"?"#4fd1c5":v.mode==="auto"?"#f3c878":"#6ee7a8";
+      cx.globalAlpha=.9; cx.beginPath(); cx.roundRect(p.x-26,p.y-50,52,22,5); cx.fill(); cx.globalAlpha=1;
+      cx.fillStyle="#0b1020"; cx.font="700 10px ui-sans-serif,system-ui"; cx.textAlign="center";
+      cx.fillText({metro:"TRAIN",auto:"AUTO",bus:"BUS"}[v.mode]||"BUS",p.x,p.y-35);
     }
   }
-
-  // landmark signs
   for (const id in Wd.WP){
-    const p = Wd.WP[id];
-    if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
-    const seen = S.found.has(id);
-    cx.font = (id===GOAL?"700 ":"600 ")+"13px ui-sans-serif,system-ui";
-    cx.textAlign = "center";
-    cx.fillStyle = id===GOAL ? "#f3a847" : seen ? "rgba(200,212,238,.9)" : "rgba(160,175,210,.55)";
-    cx.fillText(seen||S.known.has(id) ? NODES[id].name : "?", p.x, p.y - Wd.PLAZA_R + 16);
+    const p=Wd.WP[id]; if(p.x<L||p.x>R||p.y<T||p.y>B) continue;
+    const seen=S.found.has(id);
+    cx.font=(id===GOAL?"700 ":"600 ")+"13px ui-sans-serif,system-ui"; cx.textAlign="center";
+    cx.fillStyle = id===GOAL?"#f3a847":seen?"rgba(200,212,238,.9)":"rgba(160,175,210,.55)";
+    cx.fillText(seen||S.known.has(id)?NODES[id].name:"?",p.x,p.y-Wd.PLAZA_R+16);
   }
-
-  // crowd
   for (const c of S.crowd){
     if (c.x<L||c.x>R||c.y<T||c.y>B) continue;
-    figure(cx, c.x, c.y, c.phase, true, `rgba(${90+c.tone*50|0},${100+c.tone*40|0},${140+c.tone*40|0},.75)`, .92);
+    figure(cx,c.x,c.y,c.phase,true,`rgba(${90+c.tone*50|0},${100+c.tone*40|0},${140+c.tone*40|0},.75)`,.92);
   }
-
-  // people you can talk to
   const near = nearestPerson();
   for (const p of S.people){
     if (p.x<L||p.x>R||p.y<T||p.y>B) continue;
     p.phase += .02;
-    const spoke = S.spoken.has(p.id);
-    if (near === p){
-      cx.strokeStyle="rgba(243,168,71,.75)"; cx.lineWidth=2;
-      cx.beginPath(); cx.arc(p.x,p.y,30,0,7); cx.stroke();
-    }
-    figure(cx, p.x, p.y, p.phase, false, spoke ? "#6b7a9c" : "#f3a847", 1.06);
+    if (near===p){ cx.strokeStyle="rgba(243,168,71,.75)"; cx.lineWidth=2;
+      cx.beginPath(); cx.arc(p.x,p.y,30,0,7); cx.stroke(); }
+    figure(cx,p.x,p.y,p.phase,false,S.spoken.has(p.id)?"#6b7a9c":"#f3a847",1.06);
     cx.font="600 11px ui-sans-serif,system-ui"; cx.textAlign="center";
-    cx.fillStyle = near===p ? "#fff" : "rgba(190,202,230,.62)";
-    cx.fillText(p.name, p.x, p.y-30);
+    cx.fillStyle = near===p?"#fff":"rgba(190,202,230,.62)";
+    cx.fillText(p.name,p.x,p.y-30);
   }
-
-  figure(cx, S.px, S.py, S.walkPhase, S.moving, "#e8ecf7", 1.1, S.face);
+  figure(cx,S.px,S.py,S.walkPhase,S.moving,"#e8ecf7",1.1,S.face);
   cx.restore();
 
-  // darkness: you see as far as you are brave
-  const vis = 150 + S.conf * 2.1;
-  const g = cx.createRadialGradient(S.px-cam.x, S.py-cam.y, vis*.42, S.px-cam.x, S.py-cam.y, vis);
-  g.addColorStop(0, "rgba(7,10,18,0)");
-  g.addColorStop(.72, "rgba(7,10,18,.70)");
-  g.addColorStop(1, "rgba(7,10,18,.955)");
-  cx.fillStyle = g; cx.fillRect(0,0,w,h);
-
+  // you see as far as the fear lets you, and as far as you have earned
+  const vis = 140 + (100-S.fear)*.95 + S.conf*.95;
+  const g = cx.createRadialGradient(S.px-cam.x,S.py-cam.y,vis*.42,S.px-cam.x,S.py-cam.y,vis);
+  g.addColorStop(0,"rgba(7,10,18,0)");
+  g.addColorStop(.72,"rgba(7,10,18,.70)");
+  g.addColorStop(1,"rgba(7,10,18,.955)");
+  cx.fillStyle=g; cx.fillRect(0,0,w,h);
   drawMini();
 }
 
 function drawMini(){
-  const r = mcv.getBoundingClientRect(), w = r.width, h = r.height;
+  const r=mcv.getBoundingClientRect(), w=r.width, h=r.height;
   mx.clearRect(0,0,w,h);
-  const s = Math.min(w/Wd.W, h/Wd.H)*.94;
-  const ox = (w-Wd.W*s)/2, oy = (h-Wd.H*s)/2;
-  const X = x => x*s+ox, Y = y => y*s+oy;
-
-  // only the streets you have actually walked
-  mx.fillStyle = "rgba(79,209,197,.26)";
-  for (let gy=0; gy<Wd.GH; gy+=2) for (let gx=0; gx<Wd.GW; gx+=2)
-    if (S.explored[gy*Wd.GW+gx]) mx.fillRect(X(gx*Wd.CELL), Y(gy*Wd.CELL), 2.0, 2.0);
-
+  const s=Math.min(w/Wd.W,h/Wd.H)*.94, ox=(w-Wd.W*s)/2, oy=(h-Wd.H*s)/2;
+  const X=x=>x*s+ox, Y=y=>y*s+oy;
+  mx.fillStyle="rgba(79,209,197,.26)";
+  for (let gy=0;gy<Wd.GH;gy+=2) for (let gx=0;gx<Wd.GW;gx+=2)
+    if (S.explored[gy*Wd.GW+gx]) mx.fillRect(X(gx*Wd.CELL),Y(gy*Wd.CELL),2,2);
   for (const id in Wd.WP){
-    const found = S.found.has(id), known = S.known.has(id);
+    const found=S.found.has(id), known=S.known.has(id);
     if (!found && !known) continue;
-    const j = found ? {x:0,y:0} : jitterFor(id);
-    const p = Wd.WP[id];
-    const px = X(p.x + j.x), py = Y(p.y + j.y);
+    const j = found?{x:0,y:0}:jitterFor(id), p=Wd.WP[id];
+    const px=X(p.x+j.x), py=Y(p.y+j.y);
     if (!found){
-      mx.strokeStyle = "rgba(243,168,71,.5)"; mx.setLineDash([2,3]); mx.lineWidth=1;
+      mx.strokeStyle="rgba(243,168,71,.5)"; mx.setLineDash([2,3]); mx.lineWidth=1;
       mx.beginPath(); mx.arc(px,py,9,0,7); mx.stroke(); mx.setLineDash([]);
-      mx.fillStyle = "rgba(243,168,71,.55)";
-    } else mx.fillStyle = id===GOAL ? "#f3a847" : "#4fd1c5";
+      mx.fillStyle="rgba(243,168,71,.55)";
+    } else mx.fillStyle = id===GOAL?"#f3a847":"#4fd1c5";
     mx.beginPath(); mx.arc(px,py,id===GOAL?4:2.8,0,7); mx.fill();
   }
-  mx.fillStyle = "#fff";
-  mx.beginPath(); mx.arc(X(S.px), Y(S.py), 3.2, 0, 7); mx.fill();
+  mx.fillStyle="#fff"; mx.beginPath(); mx.arc(X(S.px),Y(S.py),3.2,0,7); mx.fill();
 }
 
-/* ===================== HUD ===================== */
 function hud(){
   $("clock").textContent = clock(S.min);
-  const left = LAST_BUS - S.min;
-  $("clock").style.color = left<=20 ? "var(--rose)" : left<=40 ? "var(--amber)" : "";
-  $("confbar").style.width = S.conf + "%";
-  $("confbar").style.background = S.conf<30 ? "var(--rose)" : S.conf<60 ? "var(--amber)" : "var(--teal)";
+  const left = LAST_BUS-S.min;
+  $("clock").style.color = left<=20?"var(--rose)":left<=40?"var(--amber)":"";
+  const c=Math.round(S.conf), f=Math.round(S.fear);
+  $("confbar").style.width=c+"%"; $("confpct").textContent=c+"%";
+  $("fearbar").style.width=f+"%"; $("fearpct").textContent=f+"%";
   $("objsub").textContent = S.found.has(GOAL) ? "You can see it."
     : S.known.has(GOAL) ? "Somebody pointed you that way. Go and find it."
     : "You have no idea where that is.";
+  const p = nearestPerson(), r = p?null:vehicleHere(), el=$("prompt");
+  if (p){ el.className="on"; el.innerHTML=`<kbd>E</kbd>talk to ${p.name}`; }
+  else if (r){ el.className="on"; el.innerHTML=`<kbd>E</kbd>get on`; }
+  else el.className="";
+}
 
-  const p = nearestPerson();
-  const ride = p ? null : vehicleHere();
-  const el = $("prompt");
-  if (p){ el.className="on"; el.innerHTML = `<kbd>E</kbd>talk to ${p.name}`; }
-  else if (ride){ el.className="on"; el.innerHTML = `<kbd>E</kbd>get on`; }
-  else el.className = "";
+/* ===================== title background ===================== */
+const tlights = Array.from({length:150},()=>({
+  x:Math.random(), y:Math.random()*.55+.42, s:Math.random()*2.6+.8,
+  a:Math.random()*.5+.15, sp:(Math.random()*.4+.1)/1000, tw:Math.random()*6.28 }));
+function drawTitle(t){
+  const w=innerWidth,h=innerHeight;
+  const g=tx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,"#070b16"); g.addColorStop(.52,"#0d1426"); g.addColorStop(1,"#05070e");
+  tx.fillStyle=g; tx.fillRect(0,0,w,h);
+  // a skyline you don't recognise
+  tx.fillStyle="#0a0f1d";
+  let x=-40; let seed=7;
+  while (x<w+60){
+    seed=(seed*9301+49297)%233280;
+    const bw=42+(seed/233280)*76, bh=90+(seed/233280)*230;
+    tx.fillRect(x,h*.62-bh,bw,bh+200);
+    x+=bw+9;
+  }
+  for (const L of tlights){
+    L.x += L.sp; if (L.x>1.05) L.x=-.05;
+    const tw=.55+.45*Math.sin(t/900+L.tw);
+    tx.fillStyle=`rgba(243,200,120,${L.a*tw})`;
+    tx.fillRect(L.x*w,L.y*h,L.s,L.s*1.3);
+  }
+  tx.fillStyle="rgba(5,7,14,.55)"; tx.fillRect(0,0,w,h);
+}
+
+/* ===================== intro ===================== */
+const INTRO = [
+  "You have never done this alone before.",
+  "Your family put you on the train and waved from the platform.\nThey are four hours behind you now.",
+  "You don't know this city.\nNot the roads, not the buses, not which way is north.",
+  "Your phone died somewhere outside Kesarpur.\nThere is no map coming to save you.",
+  "Everyone here walks like they know exactly where they're going.",
+  "Someone is waiting for you at Nehru Nagar Bus Depot.\nThe last bus goes at 7:40.",
+  "You will have to find your own way there."
+];
+let introT = null;
+function runIntro(){
+  phase="intro";
+  $("title").classList.add("hide");
+  $("intro").classList.remove("hide");
+  let i=0;
+  const el=$("introline");
+  const nextLine=()=>{
+    if (i>=INTRO.length) return startPlay();
+    el.innerHTML = INTRO[i].replace(/\n/g,"<br>");
+    el.classList.add("on");
+    introT = setTimeout(()=>{
+      el.classList.remove("on");
+      introT = setTimeout(()=>{ i++; nextLine(); }, 900);
+    }, 2500);
+  };
+  nextLine();
+}
+function skipIntro(){ clearTimeout(introT); startPlay(); }
+
+/* ===================== phases ===================== */
+function startPlay(){
+  clearTimeout(introT);
+  phase="play";
+  $("intro").classList.add("hide");
+  $("hud").classList.add("on"); $("mini").classList.add("on"); $("sound").classList.add("on");
+  toast("You step off onto the platform. The noise is enormous.");
+  setTimeout(()=>toast("Walk with W A S D. Press E when you're close to someone."),2800);
+}
+
+function begin(){
+  S = fresh();
+  cam.x=S.px-innerWidth/2; cam.y=S.py-innerHeight/2;
+  $("end").classList.add("hide"); $("final").classList.add("hide");
+  $("quote").classList.remove("on"); $("qsub").classList.remove("on"); $("qbtn").classList.remove("on");
+  closeTalk(); $("board").classList.remove("on");
+  sound.init(); music.start();
+  if (AC && AC.state==="suspended") AC.resume();
+  fit();
+  runIntro();
 }
 
 /* ===================== endings ===================== */
@@ -734,82 +841,80 @@ const COPY = {
   win:{ kick:()=>`Arrived · ${clock(S.min)} · ${LAST_BUS-S.min} min to spare`,
     title:"You made it.",
     body:`Your cousin is on the step of the depot, phone in hand, scanning faces. You are late, and you are fine, and the city behind you has stopped being frightening. It is just a place now. You know some people in it.`,
-    msg:"A city isn't roads and buildings. It's the people who help you reach where you're going.",
     head:"This is how you got here" },
   nerve:{ kick:()=>`You stopped asking · ${clock(S.min)}`,
     title:"You sat down on your bag.",
     body:`You stop looking up at people. The city keeps moving around you — full of people who would have helped, if you had asked one more of them.`,
-    msg:"The hardest part was never the map. It was opening your mouth.",
     head:"How far they had already carried you" },
   time:{ kick:()=>`Last bus gone · ${clock(S.min)}`,
     title:"7:40 came and went.",
     body:`Somewhere across the city the last bus pulls out of Nehru Nagar depot without you. You'll get there tomorrow. Tonight you learned the shape of a place by asking.`,
-    msg:"Guessing costs more than asking. It always did.",
     head:"Who got you as far as you got" }
 };
 
 function finish(won, why){
-  if (S.over) return;
+  if (S.over === true) return;
   S.over = true;
+  phase = "end";
   closeTalk(); $("board").classList.remove("on");
-  $("end").classList.remove("hide"); $("end").scrollTop = 0;
+  $("hud").classList.remove("on"); $("mini").classList.remove("on");
+  music.fade(won ? 5 : 3);
   won ? sound.chime() : sound.sad();
-  const c = COPY[won ? "win" : why === "nerve" ? "nerve" : "time"];
-  $("endkick").textContent = c.kick();
-  $("endtitle").textContent = c.title;
 
-  const kind = S.chain.filter(x=>x.warmth>=2).length;
-  const hurried = S.chain.filter(x=>x.warmth===1).length;
+  const c = COPY[won?"win":why==="nerve"?"nerve":"time"];
+  $("endkick").textContent=c.kick(); $("endtitle").textContent=c.title;
+  const kind=S.chain.filter(x=>x.warmth>=2).length, hurried=S.chain.filter(x=>x.warmth===1).length;
   const line = S.chain.length
     ? `<div class="chain">${S.chain.map((x,i)=>`
-        <div class="link w${x.warmth}" style="animation-delay:${320+i*420}ms">
-          <div class="dot"></div>
-          <div>
+        <div class="link w${x.warmth}" style="animation-delay:${300+i*380}ms">
+          <div class="dot"></div><div>
             <div class="lname">${x.name}<span class="lwhere">${x.at} · ${x.clock}</span></div>
             <div class="lline serif">“${x.line}”</div>
             ${x.gave.length?`<div class="lgave">gave you ${x.gave.join(" · ")}</div>`:""}
-          </div>
-        </div>`).join("")}
-       <div class="link end" style="animation-delay:${320+S.chain.length*420}ms">
-         <div class="dot"></div><div><div class="lname" style="color:var(--amber)">${
-           won?"You arrived.":"This is as far as you got."}</div></div>
+          </div></div>`).join("")}
+       <div class="link end" style="animation-delay:${300+S.chain.length*380}ms"><div class="dot"></div>
+         <div><div class="lname" style="color:var(--amber)">${won?"You arrived.":"This is as far as you got."}</div></div>
        </div></div>`
     : `<p style="color:var(--dim);font-style:italic">You never let anyone help you. You got this far alone, and it was lonelier than it had to be.</p>`;
   const tally = S.chain.length
     ? `<p class="tally">${S.asked} ${S.asked===1?"time":"times"} you opened your mouth ·
        <b>${kind}</b> ${kind===1?"person":"people"} stopped for you${hurried?` · ${hurried} answered on the way past`:""}${S.rebuffs?` · ${S.rebuffs} had no time`:""}</p>`
     : "";
-  $("endbody").innerHTML = `<p>${c.body}</p><div class="msg serif">${c.msg}</div>
-    <h3 class="chainhead">${c.head}</h3>${tally}${line}`;
+  $("endbody").innerHTML = `<p>${c.body}</p><h3 class="chainhead">${c.head}</h3>${tally}${line}`;
+  $("end").classList.remove("hide"); $("end").scrollTop=0;
+
+  // the summary settles, then the last word
+  const wait = 1400 + S.chain.length*380 + 2600;
+  setTimeout(()=>{ if (!$("end").classList.contains("hide")) showFinal(); }, wait);
+}
+
+function showFinal(){
+  $("end").classList.add("hide");
+  $("final").classList.remove("hide");
+  music.fade(6);
+  setTimeout(()=>$("quote").classList.add("on"), 700);
+  setTimeout(()=>$("qsub").classList.add("on"), 3600);
+  setTimeout(()=>$("qbtn").classList.add("on"), 5200);
 }
 
 /* ===================== boot ===================== */
-function begin(){
-  S = fresh();
-  S.vehicles = initVehicles();
-  cam.x = S.px - innerWidth/2; cam.y = S.py - innerHeight/2;
-  $("title").classList.add("hide"); $("end").classList.add("hide");
-  closeTalk(); $("board").classList.remove("on");
-  sound.on();
-  fit();
-  toast("You step off onto the platform. The noise is enormous.");
-  setTimeout(()=>toast("Walk with W A S D. Press E when you're close to someone."), 2600);
-}
-
 $("start").onclick = begin;
-$("again").onclick = begin;
+$("skip").onclick = skipIntro;
+$("cont").onclick = showFinal;
+$("qbtn").onclick = begin;
 $("send").onclick = send;
 $("leave").onclick = closeTalk;
-$("bcancel").onclick = ()=>$("board").classList.remove("on");
+$("bcancel").onclick = () => $("board").classList.remove("on");
 $("q").addEventListener("keydown", e => { e.stopPropagation(); if (e.key==="Enter") send(); });
 $("q").addEventListener("keyup", e => e.stopPropagation());
 
-S = fresh(); S.vehicles = initVehicles();
+S = fresh();
 fit();
 function frame(t){
-  const dt = Math.min(.05, (t-last)/1000 || 0); last = t;
-  if (!$("title").classList.contains("hide")) { requestAnimationFrame(frame); return; }
-  step(dt); draw(); hud();
+  const dt = Math.min(.05,(t-last)/1000||0); last=t;
+  if (phase==="title") drawTitle(t);
+  else if (phase==="play"){ step(dt); draw(); hud(); }
+  else if (phase==="end"){ emotions(dt); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

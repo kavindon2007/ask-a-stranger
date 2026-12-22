@@ -19,6 +19,20 @@ const SCHEMA_NOTE = `Reply with ONLY a JSON object, no prose around it, no code 
 
 warmth: 0 = you brushed them off, 1 = curt but answered, 2 = friendly and clear, 3 = you went out of your way for them.`;
 
+/* Someone saying thanks is not asking for directions again. */
+const COURTESY = /\b(thank|thanks|thanx|thx|nandri|shukriya|bye|goodbye|good night|see you|take care|cheers|appreciate it)\b/i;
+
+const PARTING = {
+  high: ["Go safely, beta.", "Take care, child. You'll reach.", "God bless. Go well.", "Don't worry so much. You'll be fine."],
+  mid:  ["No problem. Take care.", "It's okay. Safe journey.", "Hm. Go well.", "Fine, fine. Good luck."],
+  low:  ["Hm.", "Yeah.", "Okay, move.", "Right."]
+};
+
+function partingLine(person) {
+  const set = PARTING[person.warmthBias] || PARTING.mid;
+  return set[Math.floor(Math.random() * set.length)];
+}
+
 function buildPrompt(person, places, question, state) {
   const allowed = person.knows
     .map((id) => `  ${id} = ${places[id] || id}`)
@@ -47,7 +61,13 @@ A young traveller who is clearly not from here is trying to reach ${state.goalNa
     state.courage < 40 ? " They look genuinely frightened and close to giving up." : ""
   }${state.repeat ? " You have already spoken to them once." : ""}
 
-They say to you: "${question}"`;
+They say to you: "${question}"${
+    COURTESY.test(question)
+      ? `
+
+They are thanking you or saying goodbye — they are NOT asking for directions. Answer the way this particular person would end a short exchange with a stranger: brief, in character, and nothing more. A warm person is warm; a busy person is barely listening. Do not repeat any directions. Do not explain anything. Set "reveal" to [].`
+      : ""
+  }`;
 
   return { system, user };
 }
@@ -143,12 +163,17 @@ export default async function handler(req, res) {
     const { person, places, question, state } = req.body || {};
     if (!person || !question) return res.status(400).json({ error: "missing person or question" });
 
+    const courtesy = COURTESY.test(String(question));
+
     const [provider, key] = pickProvider();
     if (!provider) {
       return res.status(200).json({
-        speech: person.fallback,
-        reveal: person.knows,
-        warmth: person.warmthBias === "high" ? 3 : person.warmthBias === "low" ? 0 : 2,
+        speech: courtesy ? partingLine(person) : person.fallback,
+        reveal: courtesy ? [] : person.knows,
+        warmth: courtesy
+          ? person.warmthBias === "low" ? 1 : 2
+          : person.warmthBias === "high" ? 3 : person.warmthBias === "low" ? 0 : 2,
+        courtesy,
         source: "scripted"
       });
     }
@@ -162,18 +187,21 @@ export default async function handler(req, res) {
         : await callGemini(key, system, user);
 
     const out = extractJSON(raw);
-    if (!out || typeof out.speech !== "string") {
+    if (!out || typeof out.speech !== "string" || !out.speech.trim()) {
       return res.status(200).json({
-        speech: person.fallback,
-        reveal: person.knows,
+        speech: courtesy ? partingLine(person) : person.fallback,
+        reveal: courtesy ? [] : person.knows,
         warmth: 2,
+        courtesy,
         source: "scripted-recovery"
       });
     }
 
     // A stranger can never reveal what they do not know.
     const allowed = new Set(person.knows);
-    const reveal = Array.isArray(out.reveal) ? out.reveal.filter((id) => allowed.has(id)) : [];
+    const reveal = courtesy
+      ? []
+      : Array.isArray(out.reveal) ? out.reveal.filter((id) => allowed.has(id)) : [];
 
     let warmth = Number(out.warmth);
     if (!Number.isFinite(warmth)) warmth = 2;
@@ -183,14 +211,17 @@ export default async function handler(req, res) {
       speech: out.speech.trim().slice(0, 400),
       reveal,
       warmth,
+      courtesy,
       source: provider
     });
   } catch (err) {
     const p = req.body?.person;
+    const c = p ? COURTESY.test(String(req.body?.question || "")) : false;
     return res.status(200).json({
-      speech: p?.fallback || "Sorry — I didn't catch that.",
-      reveal: p?.knows || [],
+      speech: c && p ? partingLine(p) : p?.fallback || "Sorry — I didn't catch that.",
+      reveal: c ? [] : p?.knows || [],
       warmth: 2,
+      courtesy: c,
       source: "error",
       detail: String(err.message || err).slice(0, 200)
     });
