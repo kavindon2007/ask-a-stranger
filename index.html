@@ -79,8 +79,21 @@
   .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
   .btn:disabled{opacity:.45;cursor:default}
   .hint{margin-top:10px;font-size:12px;color:var(--dim)}
-  .tag{float:right;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
-       border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+  .meta{display:none;gap:7px;flex-wrap:wrap;align-items:center;margin-top:13px}
+  .meta.on{display:flex}
+  .chip{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);
+        border:1px solid var(--line);border-radius:6px;padding:3px 8px;white-space:nowrap}
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.live{border-color:#2f6d64;color:var(--teal)}
+  .chip.warm3{border-color:#6e3a3f;color:var(--rose)}
+  .chip.warm0{border-color:#3a4566}
+  .chip.gave{border-color:#2f6d64;color:var(--teal)}
+  .meta details{margin-left:auto}
+  .meta summary{font-size:10.5px;color:var(--dim);cursor:pointer;list-style:none;letter-spacing:.05em;text-transform:uppercase}
+  .meta summary:hover{color:var(--amber)}
+  .meta pre{margin:9px 0 0;background:#0a0f1f;border:1px solid var(--line);border-radius:8px;
+            padding:11px 13px;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+            color:#a9b7d6;white-space:pre-wrap;max-height:180px;overflow:auto}
 
   #board{position:fixed;inset:0;background:rgba(5,8,16,.84);display:none;align-items:center;justify-content:center;z-index:30;padding:30px}
   #board.on{display:flex}
@@ -184,7 +197,8 @@
     <button class="btn" id="send">Ask</button>
     <button class="btn ghost" id="leave">Leave</button>
   </div>
-  <div class="hint">They only know their own part of the city. <span class="tag" id="src">—</span></div>
+  <div class="meta" id="meta"></div>
+  <div class="hint">They only know their own part of the city, and the answer above is written live.</div>
 </div></div>
 
 <div id="board"><div class="bcard">
@@ -472,7 +486,7 @@ function openTalk(p){
   $("speech").className="speech think";
   $("speech").textContent = S.spoken.has(p.id) ? "They look up again, waiting."
                                                : "They haven't noticed you yet. What do you say?";
-  $("src").textContent="—"; $("q").value="";
+  $("meta").className="meta"; $("q").value="";
   $("talk").classList.add("on");
   setTimeout(()=>$("q").focus(),40);
 }
@@ -483,7 +497,9 @@ async function send(){
   const q=$("q").value.trim(); if(!q) return;
   busy=true; $("send").disabled=true; $("q").value="";
   $("speech").className="speech think"; $("speech").textContent="…";
+  $("meta").className="meta";
   S.min += 2;
+  const t0 = performance.now();
 
   const places = {};
   for (const id of cur.knows) places[id]=NODES[id].name;
@@ -504,9 +520,9 @@ async function send(){
             warmth: cur.warmthBias==="high"?3:cur.warmthBias==="low"?0:2, source:"offline"};
   }
 
+  const ms = Math.round(performance.now()-t0);
   $("speech").className="speech";
   $("speech").textContent = data.speech;
-  $("src").textContent = data.source||"—";
 
   const w = data.warmth ?? 2;
   S.spoken.add(cur.id); S.asked++;
@@ -527,6 +543,25 @@ async function send(){
     sound.sad(); toast(`${cur.name} has no time for you.`,"bad");
   }
   if (w===3) toast(`${cur.name} goes out of their way for you.`,"warm");
+
+  // Show the player (and the judges) that this answer was generated, not picked
+  // off a shelf: the model returns speech, a warmth and a set of places, and all
+  // three drive the game. The raw object is one click away.
+  const WARMTH = ["brushed you off","answered, already leaving","stopped for you","went out of their way"];
+  const liveSrc = !String(data.source||"").startsWith("scripted") && data.source !== "offline" && data.source !== "error";
+  const meta = $("meta");
+  meta.innerHTML =
+    `<span class="chip ${liveSrc?"live":""}">${liveSrc?`<b>${data.source}</b> live`:"scripted fallback"}</span>` +
+    `<span class="chip warm${w}">warmth <b>${w}</b> · ${WARMTH[w]}</span>` +
+    (got.length?`<span class="chip gave">opened <b>${got.length}</b> ${got.length===1?"place":"places"}</span>`:
+                `<span class="chip">opened nothing</span>`) +
+    (data.courtesy?`<span class="chip">courtesy reply</span>`:"") +
+    `<span class="chip">${ms} ms</span>` +
+    `<details><summary>what came back ⌄</summary><pre>${
+      JSON.stringify({speech:data.speech,reveal:data.reveal||[],warmth:w},null,2)
+        .replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))
+    }</pre></details>`;
+  meta.className = "meta on";
 
   if (got.length || w>=2)
     S.chain.push({name:cur.name,look:cur.look,line:data.speech,warmth:w,gave:got,
