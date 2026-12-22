@@ -43,8 +43,12 @@
         border-radius:10px;background:rgba(10,14,26,.84);overflow:hidden;pointer-events:none;opacity:0;transition:opacity .9s}
   #mini.on{opacity:1}
   #sound{position:fixed;left:16px;bottom:16px;z-index:20;background:rgba(13,18,38,.9);
-         border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-size:12px;color:var(--dim);display:none}
-  #sound.on{display:block} #sound:hover{color:var(--ink);border-color:var(--amber)}
+         border:1px solid var(--line);border-radius:9px;padding:7px 11px;display:none;
+         align-items:center;gap:9px}
+  #sound.on{display:flex}
+  #mutebtn{background:none;border:none;color:var(--dim);font-size:15px;padding:0 2px;line-height:1}
+  #mutebtn:hover{color:var(--amber)}
+  #vol{width:92px;accent-color:var(--amber);cursor:pointer}
 
   #prompt{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(13,18,38,.94);
           border:1px solid var(--line);border-radius:10px;padding:9px 16px;font-size:14px;display:none;pointer-events:none;white-space:nowrap}
@@ -165,7 +169,10 @@
 </div>
 
 <div id="mini"><canvas id="mcv"></canvas></div>
-<button id="sound">♪ music on</button>
+<div id="sound">
+  <button id="mutebtn" title="mute">♪</button>
+  <input id="vol" type="range" min="0" max="100" value="62" title="volume" />
+</div>
 <div id="prompt"></div>
 <div id="toast"></div>
 
@@ -233,15 +240,22 @@ const clock = m => { const h=Math.floor(m/60)%24, mm=String(m%60).padStart(2,"0"
   return `${h%12===0?12:h%12}:${mm} ${h<12?"AM":"PM"}`; };
 
 /* logo is optional — the wordmark stands in if it isn't there */
-$("logo").onload = () => {
-  $("logo").classList.add("on");
+const logoEl = $("logo");
+function showLogo(){
+  logoEl.classList.add("on");
   $("wordmark").style.display = "none";
-  document.querySelector(".tagline").style.display = "none";  // the logo already says it
-};
-$("logo").onerror = () => {};
+  const t = document.querySelector(".tagline");
+  if (t) t.style.display = "none";          // the logo already carries the tagline
+}
+logoEl.addEventListener("load", showLogo);
+logoEl.addEventListener("error", () => {});  // no logo file: the wordmark stands in
+// this script is a module, so it runs after parsing - the image may already be in
+if (logoEl.complete && logoEl.naturalWidth > 0) showLogo();
 
 /* ===================== sound ===================== */
 let AC = null, master = null, musicGain = null, musicOn = true, musicTimer = null;
+let musicVol = .17;   // the slider writes this
+let sfxVol = 1.18;
 const sound = {
   init(){
     if (AC) return;
@@ -252,7 +266,7 @@ const sound = {
   blip(f=520,d=.09,type="sine",vol=.125){
     if(!AC) return;
     const o=AC.createOscillator(), g=AC.createGain();
-    o.type=type; o.frequency.value=f; g.gain.value=vol;
+    o.type=type; o.frequency.value=f; g.gain.value=Math.min(.5, vol*sfxVol);
     g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime+d);
     o.connect(g); g.connect(master); o.start(); o.stop(AC.currentTime+d);
   },
@@ -278,7 +292,7 @@ const music = {
       g.gain.value = .17; o.connect(g); g.connect(musicGain); o.start();
       this.voices.push({o,g});
     }
-    musicGain.gain.linearRampToValueAtTime(musicOn ? .085 : 0, AC.currentTime + 4);
+    musicGain.gain.linearRampToValueAtTime(musicOn ? musicVol : 0, AC.currentTime + 4);
     this.next(); this.pluck();
   },
   next(){
@@ -303,12 +317,22 @@ const music = {
   },
   toggle(){
     musicOn = !musicOn;
-    if (AC) musicGain.gain.linearRampToValueAtTime(musicOn ? .085 : 0, AC.currentTime + .5);
-    $("sound").textContent = musicOn ? "♪ music on" : "♪ music off";
+    this.apply(.4);
+    $("mutebtn").textContent = musicOn ? "♪" : "✕";
+    $("mutebtn").style.color = musicOn ? "" : "var(--rose)";
+  },
+  apply(t=.15){
+    if (AC) musicGain.gain.linearRampToValueAtTime(musicOn ? musicVol : 0, AC.currentTime + t);
   },
   fade(sec=3){ if (AC) musicGain.gain.linearRampToValueAtTime(0, AC.currentTime + sec); }
 };
-$("sound").onclick = () => music.toggle();
+$("mutebtn").onclick = () => music.toggle();
+$("vol").oninput = e => {
+  musicVol = (e.target.value / 100) * .28;   // 62 -> .17
+  sfxVol   = (e.target.value / 100) * 1.9;   // effects scale with it too
+  if (!musicOn){ musicOn = true; $("mutebtn").textContent = "♪"; $("mutebtn").style.color = ""; }
+  music.apply(.08);
+};
 
 /* ===================== state ===================== */
 let S, keys = {}, last = 0, cam = {x:0,y:0}, phase = "title";
@@ -349,6 +373,7 @@ function initVehicles(){
 }
 const atStop = v => (v.t % v.period) < v.dwell;
 
+const SPEED = 136;          // an unhurried walk; Shift pushes it to ~211
 const GOAL_DIST = Math.hypot(Wd.WP[GOAL].x-Wd.WP[START].x, Wd.WP[GOAL].y-Wd.WP[START].y);
 
 function fresh(){
@@ -576,12 +601,12 @@ function step(dt){
   if (len){
     dx/=len; dy/=len;
     if (dx) S.face = dx>0?1:-1;
-    const nx=S.px+dx*176*rush*dt, ny=S.py+dy*176*rush*dt;
+    const nx=S.px+dx*SPEED*rush*dt, ny=S.py+dy*SPEED*rush*dt;
     if (Wd.walkable(nx,S.py)) S.px=nx;
     if (Wd.walkable(S.px,ny)) S.py=ny;
     S.walkPhase += dt*(rush>1?13:9);
     S.stepT += dt*rush;
-    if (S.stepT>.32){ S.stepT=0; sound.step(); }
+    if (S.stepT>.40){ S.stepT=0; sound.step(); }
     if (rush>1) S.acc += dt*.8;
   }
 
