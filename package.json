@@ -1,0 +1,7 @@
+{
+  "name": "ask-a-stranger",
+  "version": "1.0.0",
+  "description": "A game about your first solo journey across an unfamiliar city.",
+  "type": "module",
+  "private": true
+}
